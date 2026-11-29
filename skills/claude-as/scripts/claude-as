@@ -3,6 +3,7 @@
 #
 #   claude-as work                    start Claude signed in as the "work" profile
 #   claude-as Work -c                 case doesn't matter; anything after the name goes to claude
+#   claude-as work handoff [args]     use the worktree handoff if present, forwarding args to claude
 #   claude-as -p "task"               no name: $CLAUDE_AS_PROFILE, or plain claude when it's unset
 #   claude-as -- "task"               no name, when the first thing for claude isn't a flag
 #   claude-as work --link-only        build or repair the profile folder, don't start
@@ -106,6 +107,7 @@ check_login() {
 }
 
 usage() { sed -n '2,/^set -euo/p' "$0" | sed -e '$d' -e 's/^# \{0,1\}//'; }
+handoff=false
 case "${1:-}" in
   -h|--help) usage; exit 0 ;;
   --install)
@@ -133,7 +135,10 @@ case "${1:-}" in
     exit 0 ;;
   --) shift; profile="${CLAUDE_AS_PROFILE:-}" ;;
   ""|-*) profile="${CLAUDE_AS_PROFILE:-}" ;;
-  *) profile="$1"; shift ;;
+  *)
+    profile="$1"; shift
+    if [ "${1:-}" = handoff ]; then handoff=true; shift; fi
+    ;;
 esac
 
 unset CLAUDE_CONFIG_DIR CLAUDE_PROFILE CLAUDE_CHROME_PROFILE CLAUDE_CHROME_PROFILE_DIR CLAUDE_SAFARI_PROFILE \
@@ -226,6 +231,21 @@ jq -n --argjson base "$(json_or_empty "$home/settings.local.json")" \
 ' > "$tmp"
 built "$dir/settings.local.json" "$tmp"
 
-[ "${1:-}" = "--link-only" ] && { echo "claude-as: $dir built (chrome: ${chrome_name}${chrome_dir:+ → $chrome_dir}, safari: $safari_want)"; exit 0; }
+if [ "$handoff" = true ]; then
+  handoff_prompt="$skill/../handoff/references/launch.md"
+  for arg in "$@"; do
+    case "$arg" in
+      --append-system-prompt-file|--append-system-prompt-file=*) handoff_prompt=; break ;;
+      --) break ;;
+    esac
+  done
+  if git_dir="$(git rev-parse --absolute-git-dir 2>/dev/null)" &&
+     [ -s "$git_dir/handoff/current.md" ] && [ -r "$handoff_prompt" ]; then
+    set -- --append-system-prompt-file "$handoff_prompt" "$@"
+  fi
+elif [ "${1:-}" = "--link-only" ]; then
+  echo "claude-as: $dir built (chrome: ${chrome_name}${chrome_dir:+ → $chrome_dir}, safari: $safari_want)"
+  exit 0
+fi
 check_login "$dir" "$account" "claude-as $profile" "$overlay/settings.json"
 CLAUDE_CONFIG_DIR="$dir" CLAUDE_PROFILE="$profile" exec claude --settings "$dir/settings.local.json" "$@"

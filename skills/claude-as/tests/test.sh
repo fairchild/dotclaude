@@ -42,6 +42,21 @@ expect "settings env" "$(jq -c '.env | {WORK, CLAUDE_PROFILE}' "$settings")" '{"
 expect "default profile" "$(CLAUDE_AS_PROFILE=work "$script" -p hi)" "profile=work args=--settings"
 expect "no default → plain" "$(CLAUDE_CONFIG_DIR="$HOME/.claude-work" CLAUDE_PROFILE=work "$script" -p hi)" "dir= profile= args=-p hi"
 expect "-- ends the name" "$("$script" -- "a task")" "args=a task"
+git init -q "$tmp/handoff-repo"
+(
+  cd "$tmp/handoff-repo"
+  [ "$("$script" work handoff -p "a task" --max-turns 2)" = "$("$script" work -p "a task" --max-turns 2)" ]
+) || { echo "FAIL handoff without a note changes the regular launch"; fails=$((fails + 1)); }
+mkdir -p "$tmp/handoff-repo/.git/handoff"
+echo 'Fixture handoff' > "$tmp/handoff-repo/.git/handoff/current.md"
+with_handoff="$(cd "$tmp/handoff-repo" && "$script" work handoff -p "a task" --max-turns 2)"
+expect "handoff launches with static guidance" "$with_handoff" "--append-system-prompt-file $(dirname "$(dirname "$script")")/../handoff/references/launch.md"
+expect "handoff forwards Claude arguments" "$with_handoff" "-p a task --max-turns 2"
+refute "handoff contents are read by Claude, not put on the command line" "$with_handoff" "Fixture handoff"
+explicit="$(cd "$tmp/handoff-repo" && "$script" work handoff --append-system-prompt-file custom.txt -p hi)"
+expect "handoff accepts explicit native prompt file" "$explicit" "--append-system-prompt-file custom.txt -p hi"
+refute "native prompt file takes precedence" "$explicit" "references/launch.md"
+expect "escape reserved verb" "$("$script" work -- handoff)" " -- handoff"
 expect "list" "$("$script" --list)" "work"
 expect "list marks default" "$(CLAUDE_AS_PROFILE=work "$script" --list)" "work *"
 

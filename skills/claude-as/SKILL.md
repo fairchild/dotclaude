@@ -11,7 +11,7 @@ metadata:
 
 # claude-as
 
-`claude-as <name>` runs Claude Code signed in to the account of profile `<name>`. Each profile has its own login and usage budget. Skills, settings, hooks, memory and transcripts are shared with every other profile. Arguments after the name go to `claude` unchanged.
+`claude-as <name>` runs Claude Code signed in to the account of profile `<name>`. Each profile has its own login and usage budget. Skills, settings, hooks, memory and transcripts are shared with every other profile. The launcher recognizes an optional `handoff` verb immediately after a named profile and forwards the remaining arguments to `claude`.
 
 Paths below are relative to this skill's base directory.
 
@@ -70,6 +70,8 @@ claude-as <name> -p "<task>" --allowedTools "Read,Grep,Glob" > side.out 2> side.
 - What the side agent reports is a claim. Check its work before you rely on it.
 
 For an interactive side agent, start `claude-as <name>` instead of `claude` in whatever terminal it gets: a tmux pane, a new tab, or a terminal-managing skill.
+
+To pick up an existing worktree checkpoint, run `claude-as <name> handoff [Claude arguments...]` from that worktree. With no checkpoint, this starts an ordinary session. Use `/handoff take --from <session-id>` inside it to recover a prior session that ended its turn without saving a checkpoint. See the [handoff skill](../handoff/SKILL.md).
 
 ## Default profile
 
