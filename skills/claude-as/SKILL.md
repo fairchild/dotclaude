@@ -1,7 +1,7 @@
 ---
 name: claude-as
 description: Run Claude Code under a different account with claude-as profiles. Use to launch a side agent on another account to spread usage, to find out which profile or account a session runs as, or to add, rename, repair or remove a profile. Triggers on claude-as, profile, account, login, CLAUDE_CONFIG_DIR, CLAUDE_AS_PROFILE.
-argument-hint: "install | [profile] <task for a side agent>"
+argument-hint: "install | <profile> handoff <file> [claude args...] | [profile] <task for a side agent>"
 license: Apache-2.0
 metadata:
   portability: machine-bound
@@ -11,12 +11,12 @@ metadata:
 
 # claude-as
 
-`claude-as <name>` runs Claude Code signed in to the account of profile `<name>`. Each profile has its own login and usage budget. Skills, settings, hooks, memory and transcripts are shared with every other profile. Arguments after the name go to `claude` unchanged.
+`claude-as <name>` runs Claude Code signed in to the account of profile `<name>`. Each profile has its own login and usage budget. Skills, settings, hooks, memory and transcripts are shared with every other profile. The launcher handles `handoff` and `--link-only` directly after the profile name. Other arguments go to `claude` unchanged.
 
 Paths below are relative to this skill's base directory.
 
 When invoked as `/claude-as install`, or asked to set claude-as up on this machine, follow Setup
-and report each step's result. When invoked with a task, run it as a side agent (see below). Use
+and report each step's result. For a handoff, follow Hand off work to another profile. When invoked with a task, run it as a side agent (see below). Use
 the named profile, or `$CLAUDE_AS_PROFILE` when none is named; the first word is a profile only if
 `claude-as --list` shows it. Report the result after checking it.
 
@@ -70,6 +70,17 @@ claude-as <name> -p "<task>" --allowedTools "Read,Grep,Glob" > side.out 2> side.
 - What the side agent reports is a claim. Check its work before you rely on it.
 
 For an interactive side agent, start `claude-as <name>` instead of `claude` in whatever terminal it gets: a tmux pane, a new tab, or a terminal-managing skill.
+
+## Hand off work to another profile
+
+Before the current session runs out of usage, ask it to write `handoff.md` with the goal, branch or worktree, changes, checks run, blockers, and the next step. Review the note for anything the destination account shouldn't receive. Open a terminal in the same worktree and run the handoff command.
+
+```bash
+claude-as work handoff ./handoff.md
+claude-as work handoff ./handoff.md --model sonnet
+```
+
+The launcher checks the destination's Claude sign-in and any declared account, then starts Claude with a prompt to read the note. Arguments after the note go to Claude unchanged. For a handoff, a full email address in `CLAUDE_AS_ACCOUNT` must match the sign-in address, ignoring case. A local part follows the rules above. Keep the note available until the session has read it.
 
 ## Default profile
 

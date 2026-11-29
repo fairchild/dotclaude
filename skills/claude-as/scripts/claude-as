@@ -2,10 +2,11 @@
 # claude-as: one Claude, several logins
 #
 #   claude-as work                    start Claude signed in as the "work" profile
-#   claude-as Work -c                 case doesn't matter; anything after the name goes to claude
+#   claude-as Work -c                 profile names are case-insensitive
 #   claude-as -p "task"               no name: $CLAUDE_AS_PROFILE, or plain claude when it's unset
 #   claude-as -- "task"               no name, when the first thing for claude isn't a flag
 #   claude-as work --link-only        build or repair the profile folder, don't start
+#   claude-as work handoff <file> [args...]  check the login, prompt Claude to read the note, and forward args
 #   claude-as --list                  each profile's signed-in account, plain claude's too;
 #                                     * marks $CLAUDE_AS_PROFILE, ⚠ a login that isn't the declared one
 #   claude-as --guide                 open the illustrated guide in your browser
@@ -90,6 +91,13 @@ is_account() {
   local have want; have="$(local_part "$1")" want="$(local_part "$2")"
   [ "$have" = "$want" ] || [ "${have#"$want".}" != "$have" ]
 }
+matches_handoff_account() {
+  case "$2" in
+    "") return 0 ;;
+    *@*) [ "$(lower "$1")" = "$(lower "$2")" ] ;;
+    *) is_account "$1" "$2" ;;
+  esac
+}
 # One --list row: label, login, declared account.
 account_row() {
   local login flag=""; login="$(local_part "$2")"
@@ -106,6 +114,7 @@ check_login() {
 }
 
 usage() { sed -n '2,/^set -euo/p' "$0" | sed -e '$d' -e 's/^# \{0,1\}//'; }
+handoff=""
 case "${1:-}" in
   -h|--help) usage; exit 0 ;;
   --install)
@@ -133,7 +142,20 @@ case "${1:-}" in
     exit 0 ;;
   --) shift; profile="${CLAUDE_AS_PROFILE:-}" ;;
   ""|-*) profile="${CLAUDE_AS_PROFILE:-}" ;;
-  *) profile="$1"; shift ;;
+  *)
+    profile="$1"
+    shift
+    if [ "${1:-}" = handoff ]; then
+      if [ -z "${2:-}" ]; then warn 'usage: claude-as <profile> handoff <file> [claude args...]'; exit 2; fi
+      handoff="$2"
+      shift 2
+      if [ ! -f "$handoff" ] || [ ! -r "$handoff" ] || [ ! -s "$handoff" ]; then
+        warn "handoff needs a readable, nonempty file: $handoff"
+        exit 2
+      fi
+      case "$handoff" in /*) ;; *) handoff="$PWD/$handoff" ;; esac
+    fi
+    ;;
 esac
 
 unset CLAUDE_CONFIG_DIR CLAUDE_PROFILE CLAUDE_CHROME_PROFILE CLAUDE_CHROME_PROFILE_DIR CLAUDE_SAFARI_PROFILE \
@@ -157,6 +179,10 @@ shared=(GLOSSARY.md CONTEXT.md settings.json
         skills agents commands hooks plugins scripts
         projects chronicle memory knowledge plans handoffs session-titles title-feedback)
 
+if [ -n "$handoff" ] && [ ! -d "$dir" ]; then
+  warn "profile '$profile' doesn't exist; run claude-as $profile and sign in first"
+  exit 1
+fi
 mkdir -p "$dir"
 for name in "${shared[@]}"; do
   src="$home/$name" dst="$dir/$name"
@@ -227,5 +253,22 @@ jq -n --argjson base "$(json_or_empty "$home/settings.local.json")" \
 built "$dir/settings.local.json" "$tmp"
 
 [ "${1:-}" = "--link-only" ] && { echo "claude-as: $dir built (chrome: ${chrome_name}${chrome_dir:+ → $chrome_dir}, safari: $safari_want)"; exit 0; }
-check_login "$dir" "$account" "claude-as $profile" "$overlay/settings.json"
-CLAUDE_CONFIG_DIR="$dir" CLAUDE_PROFILE="$profile" exec claude --settings "$dir/settings.local.json" "$@"
+export CLAUDE_CONFIG_DIR="$dir" CLAUDE_PROFILE="$profile"
+claude_args=(--settings "$dir/settings.local.json")
+if [ -n "$handoff" ]; then
+  if ! login="$(claude "${claude_args[@]}" auth status --json |
+      jq -er 'select(.loggedIn == true and .authMethod == "claude.ai") | .email | strings | select(length > 0)')"; then
+    warn "couldn't verify a Claude sign-in for '$profile'; run claude-as $profile auth status"
+    exit 1
+  fi
+  if ! matches_handoff_account "$login" "$account"; then
+    warn "handoff to '$profile' blocked: sign-in doesn't match CLAUDE_AS_ACCOUNT in $overlay/settings.json"
+    warn "run claude-as $profile auth status to check which account is signed in"
+    exit 1
+  fi
+  note_path="$(jq -n --arg path "$handoff" '$path')"
+  set -- "Read the handoff note at $note_path. Verify the current project state, then continue from the next step in the note." "$@"
+else
+  check_login "$dir" "$account" "claude-as $profile" "$overlay/settings.json"
+fi
+exec claude "${claude_args[@]}" "$@"

@@ -19,7 +19,12 @@ echo '# work rules' > "$CLAUDE_PROFILES/work/CLAUDE.md"
 echo '{"permissions": {"deny": ["Artifact"]}, "env": {"WORK": "1", "CLAUDE_AS_ACCOUNT": "alice"}}' > "$CLAUDE_PROFILES/work/settings.json"
 cat > "$tmp/bin/claude" <<'EOF'
 #!/usr/bin/env bash
-printf 'dir=%s profile=%s args=%s account=%s\n' "${CLAUDE_CONFIG_DIR:-}" "${CLAUDE_PROFILE:-}" "$*" "${CLAUDE_AS_ACCOUNT-unset}"
+if [ "${3:-}" = auth ] && [ "${4:-}" = status ] && [ "${5:-}" = --json ]; then
+  [ "$#" -eq 5 ] && [ "$1" = --settings ] && [ "$2" = "$CLAUDE_CONFIG_DIR/settings.local.json" ] || exit 2
+  printf '%s\n' "${CLAUDE_TEST_AUTH_STATUS:-}"
+  exit "${CLAUDE_TEST_AUTH_EXIT:-0}"
+fi
+printf 'dir=%s profile=%s args=%s account=%s argc=%s cwd=%s\n' "${CLAUDE_CONFIG_DIR:-}" "${CLAUDE_PROFILE:-}" "$*" "${CLAUDE_AS_ACCOUNT-unset}" "$#" "$PWD"
 EOF
 chmod +x "$tmp/bin/claude"
 export PATH="$tmp/bin:$PATH"
@@ -70,6 +75,36 @@ expect "launch names a profile not signed in" "$("$script" solo -p hi 2>&1 >/dev
 plain="$(CLAUDE_AS_ACCOUNT=bob "$script" -- hi 2>&1)"
 expect "plain launch warns" "$plain" "plain claude is signed in as erin, not dave"
 expect "plain launch drops an inherited account" "$plain" "account=unset"
+
+mkdir "$tmp/project worktree"
+cd "$tmp/project worktree"
+note='handoff notes.md'
+echo '# Fixture note contents' > "$note"
+export CLAUDE_TEST_AUTH_STATUS='{"loggedIn":true,"authMethod":"claude.ai","email":"Alice.Dev@example.com"}'
+launch="$(CLAUDE_AS_PROFILE=play CLAUDE_CONFIG_DIR="$HOME/.claude-play" CLAUDE_PROFILE=play "$script" Work handoff "$note")"
+expect "handoff selects the named profile" "$launch" "dir=$HOME/.claude-work profile=work args=--settings $settings"
+expect "handoff prompts with the note path" "$launch" "Read the handoff note at \"$PWD/$note\"."
+expect "handoff passes one prompt and keeps the worktree" "$launch" "argc=3 cwd=$PWD"
+refute "handoff keeps the note body out of process arguments" "$launch" 'Fixture note contents'
+launch="$("$script" work handoff "$note" --model sonnet --allowedTools 'Bash(git status *)' Read --resume=session-id)"
+expect "handoff forwards Claude options in order" "$launch" '. --model sonnet --allowedTools Bash(git status *) Read --resume=session-id account='
+expect "handoff preserves each argument" "$launch" 'argc=9'
+expect "-- allows handoff as a plain prompt" "$("$script" work -- handoff)" "args=--settings $settings -- handoff"
+
+launch="$("$script" play handoff "$note" 2>&1 || true)"
+expect "handoff blocks a declared account mismatch" "$launch" "sign-in doesn't match CLAUDE_AS_ACCOUNT"
+refute "mismatch does not launch a session" "$launch" 'args='
+expect "wrong account exit status" "$(status "$script" play handoff "$note")" "1"
+expect "same email name at a different domain fails" "$(status env CLAUDE_TEST_AUTH_STATUS='{"loggedIn":true,"authMethod":"claude.ai","email":"bob@example.org"}' "$script" play handoff "$note")" "1"
+expect "full email matches ignoring case" "$(status env CLAUDE_TEST_AUTH_STATUS='{"loggedIn":true,"authMethod":"claude.ai","email":"BOB@example.COM"}' "$script" play handoff "$note")" "0"
+expect "signed-out profile fails" "$(status env CLAUDE_TEST_AUTH_EXIT=1 CLAUDE_TEST_AUTH_STATUS='{"loggedIn":false}' "$script" work handoff "$note")" "1"
+expect "API key is not a Claude sign-in" "$(status env CLAUDE_TEST_AUTH_STATUS='{"loggedIn":true,"authMethod":"api_key"}' "$script" work handoff "$note")" "1"
+expect "unknown profile fails" "$(status "$script" missing handoff "$note")" "1"
+[ ! -e "$HOME/.claude-missing" ] || { echo 'FAIL handoff created an unknown profile'; fails=$((fails + 1)); }
+expect "missing note fails" "$(status "$script" work handoff missing.md)" "2"
+touch empty.md
+expect "empty note fails" "$(status "$script" work handoff empty.md)" "2"
+expect "handoff requires a note argument" "$(status "$script" work handoff)" "2"
 
 copy="$HOME/skillcopy/claude-as"
 mkdir -p "$copy/scripts" && cp "$script" "$copy/scripts/" && echo '# how' > "$copy/profile.md"

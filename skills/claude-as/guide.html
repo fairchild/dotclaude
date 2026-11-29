@@ -68,10 +68,11 @@ footer { color: var(--muted); font-size: 0.85rem; }
     <h2>Commands</h2>
     <div class="cmds">
       <div class="cmd"><code>claude-as work</code><span>Start Claude signed in as the <i>work</i> profile.</span></div>
-      <div class="cmd"><code>claude-as Work -c</code><span>Case doesn't matter. Anything after the name goes to <code>claude</code>.</span></div>
+      <div class="cmd"><code>claude-as Work -c</code><span>Profile names are case-insensitive. Claude receives the <code>-c</code> flag.</span></div>
       <div class="cmd"><code>claude-as -p "task"</code><span>No name: use <code>$CLAUDE_AS_PROFILE</code>, or plain <code>claude</code> when it isn't set. A first argument starting with <code>-</code> means no name.</span></div>
       <div class="cmd"><code>claude-as -- "task"</code><span>No name, when the first thing for <code>claude</code> isn't a flag.</span></div>
       <div class="cmd"><code>claude-as work --link-only</code><span>Create or repair the profile folder without starting Claude.</span></div>
+      <div class="cmd"><code>claude-as work handoff ./handoff.md</code><span>Check the profile's login and start Claude with a prompt to read the note. Run it from the same worktree. Claude receives any arguments after the note.</span></div>
       <div class="cmd"><code>claude-as --list</code><span>Each profile's signed-in account, and plain <code>claude</code>'s. <code>*</code> marks the default; <code>⚠ expected …</code> marks a login that isn't the declared account.</span></div>
       <div class="cmd"><code>claude-as --guide</code><span>Open this page.</span></div>
       <div class="cmd"><code>claude-as --help</code><span>The same explanation in the terminal.</span></div>
