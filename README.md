@@ -106,7 +106,7 @@ Claude loads these when the task matches the description.
 | `/release` | Create semantic versioned releases with AI-generated changelogs, for repos that do not already have a release pipeline… |
 | `/skill-building` | Guide for creating, editing, and evaluating skills. |
 | `/team-memory` | Persistent AI teammate memory framework. |
-| `/tidyup` | Proof-based sweep of a repo's accumulated worktrees, stale local branches, and in-flight PRs — reduces open threads to… |
+| `/tidyup` | Proof-based sweep of accumulated worktrees, stale local branches, in-flight PRs, and Cursor sessions — reduces open… |
 | `/web-artifacts-builder` | Suite of tools for creating elaborate, multi-component claude.ai HTML artifacts using modern frontend web technologies… |
 | `/youtube-content` | Extract and analyze YouTube video content (transcripts + metadata). |
 
