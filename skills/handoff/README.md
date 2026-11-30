@@ -32,7 +32,7 @@ For a worktree on a machine under the user's control, run recovery where the fil
 - `/handoff save` writes a private checkpoint to `<git-dir>/handoff/current.md` when the source account still has capacity (or `handoff.md` outside a Git worktree).
 - `/handoff takeover` (alias `/handoff take`) recovers work in a fresh session—start the destination profile with plain `claude-as <profile>`, then run `/handoff takeover` (optionally with `--from <session-id>` or a file path). If you already wrote `handoff.md`, you can also skip the skill and start `claude-as <profile> "Read handoff.md and continue from there"`.
 
-The helper stores private checkpoints as `handoff/current.md` in the worktree's Git directory and requires Git and Python 3.9 or later. Outside a Git repository, `status` and `takeover` still inspect local handoff files and matching transcripts.
+The helper is a stdlib-only `uv` single-file script (`scripts/handoff.py`) that stores private checkpoints as `handoff/current.md` in the worktree's Git directory and requires Git and `uv` (Python 3.11+). Outside a Git repository, `status` and `takeover` still inspect local handoff files and matching transcripts.
 
 ## Related workflows
 

@@ -22,4 +22,4 @@ Read the selected reference and follow it. Show the three modes for an unknown a
 - [save](references/save.md) records a checkpoint and the current session ID.
 - [takeover](references/takeover.md) takes over work using an explicit source, saved checkpoint, default handoff file, recent local transcript, or live Git state.
 
-Run this skill's `scripts/handoff.py` with `python3` and its absolute path. Keep the shell in the user's worktree. When running `status` or `history --latest`, pass `--exclude-session "${CLAUDE_SESSION_ID}"` so the receiving session does not pick its own transcript.
+Run this skill's `scripts/handoff.py` directly by its absolute path (it is an executable `uv` single-file script). Keep the shell in the user's worktree. When running `status` or `history --latest`, pass `--exclude-session "${CLAUDE_SESSION_ID}"` so the receiving session does not pick its own transcript.
