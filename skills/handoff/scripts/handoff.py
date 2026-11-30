@@ -149,15 +149,16 @@ def cwd_matches_target(cwd: str, target: Path, is_git: bool, cache: dict[str, bo
         return cached
     candidate = Path(cwd).resolve()
     matched = False
-    if candidate.is_relative_to(target) and candidate.is_dir():
+    if candidate.is_dir():
         if is_git:
-            recorded_root = git("rev-parse", "--show-toplevel", cwd=candidate, optional=True)
-            matched = (
-                recorded_root is not None
-                and Path(recorded_root.removesuffix("\n")).resolve() == target
-            )
+            if candidate.is_relative_to(target):
+                recorded_root = git("rev-parse", "--show-toplevel", cwd=candidate, optional=True)
+                matched = (
+                    recorded_root is not None
+                    and Path(recorded_root.removesuffix("\n")).resolve() == target
+                )
         else:
-            matched = True
+            matched = candidate == target
     cache[cwd] = matched
     return matched
 

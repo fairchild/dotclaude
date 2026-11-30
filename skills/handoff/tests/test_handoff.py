@@ -114,8 +114,11 @@ class HandoffTest(unittest.TestCase):
     def test_status_and_latest_work_outside_git_repo(self):
         plain = self.root / "plain"
         plain.mkdir()
+        child = plain / "nested"
+        child.mkdir()
         (plain / "handoff.md").write_text("Manual note outside Git.")
         self.write_transcript(plain, session_id=OLDER, truncate=False, mtime=1_700_000_050)
+        self.write_transcript(child, session_id=RECEIVER, truncate=False, mtime=1_700_000_060)
 
         status = json.loads(self.run_helper("status", cwd=plain).stdout)
         self.assertIsNone(status["live"])
