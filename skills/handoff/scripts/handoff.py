@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
 """Read or save local handoff state and retrieve bounded excerpts from local Claude sessions."""
 
 from __future__ import annotations
