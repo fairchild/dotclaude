@@ -26,7 +26,7 @@ Cursor splits agent history across two surfaces: **Cloud Agents** (synced to `cu
 
 Cursor's cached agent list (`cloudAgentRepository.agents.*` in `state.vscdb`) leaves `prStatus` stuck on `OPEN` long after a PR merges or closes. Live `gh pr view <n> -R <owner/repo> --json state` is the ground truth. When `/v1/agents` omits a session's `prUrl`, `GET /v1/agents/{id}/runs/{latestRunId}` exposes `git.branches[].prUrl`.
 
-Conversely, `/v1/agents` and `/v1/agents/{id}` do not currently expose pin state, while Cursor desktop mirrors server-side pins into `ItemTable` key `cloudAgentRepository.serverPinnedBcIds.<user>` inside `state.vscdb`. The script opens `state.vscdb` read-only (`?mode=ro`) to honor pins. On a host where `state.vscdb` is absent, pin protection cannot be verified, so `--apply` refuses to run unless `--allow-unverified-pins` is passed explicitly.
+Conversely, `/v1/agents` and `/v1/agents/{id}` do not currently expose pin state, while Cursor desktop mirrors server-side pins into `ItemTable` key `cloudAgentRepository.serverPinnedBcIds.<user>` inside `state.vscdb`. The script opens `state.vscdb` read-only (`?mode=ro`) to honor pins. On a host where `state.vscdb` is absent, pin protection cannot be verified, so `--apply` refuses to run unless `--allow-unverified-pins` is passed explicitly. Similarly, if `GET /v1/projects` fails, `--apply` refuses unless `--include-projects` is passed.
 
 ## Usage
 

@@ -296,19 +296,20 @@ def list_project_coordinator_ids(api_key: str) -> tuple[frozenset[str], bool]:
             if not cursor:
                 break
         return frozenset(ids), True
-    except RuntimeError:
+    except (RuntimeError, OSError):
         return frozenset(), False
 
 
-def fetch_run_pr_urls(agent: dict[str, Any], api_key: str) -> list[str]:
+def fetch_run_pr_urls(agent: dict[str, Any], api_key: str) -> list[str] | None:
+    """Return PR URLs from the latest run, or None when the lookup fails."""
     aid = agent.get("id")
     run_id = agent.get("latestRunId")
     if not aid or not run_id or not api_key:
         return []
     try:
         run = api_request("GET", f"/v1/agents/{aid}/runs/{run_id}", api_key)
-    except RuntimeError:
-        return []
+    except (RuntimeError, OSError):
+        return None
     urls: list[str] = []
     for br in (run.get("git") or {}).get("branches") or []:
         if isinstance(br, dict) and br.get("prUrl"):
@@ -321,13 +322,17 @@ def gh_pr_state(repo_slug: str, number: int, cache: dict[tuple[str, int], str]) 
     if key in cache:
         return cache[key]
     env = {**os.environ, "GH_NO_PROMPT": "1", "CI": "true"}
-    proc = subprocess.run(
-        ["gh", "pr", "view", str(number), "-R", repo_slug, "--json", "state"],
-        capture_output=True,
-        check=False,
-        text=True,
-        env=env,
-    )
+    try:
+        proc = subprocess.run(
+            ["gh", "pr", "view", str(number), "-R", repo_slug, "--json", "state"],
+            capture_output=True,
+            check=False,
+            text=True,
+            env=env,
+        )
+    except OSError:
+        cache[key] = "UNKNOWN"
+        return "UNKNOWN"
     if proc.returncode == 0:
         try:
             state = str(json.loads(proc.stdout).get("state") or "UNKNOWN").upper()
@@ -364,14 +369,20 @@ def extract_pr_refs(
     agent: dict[str, Any],
     cached: dict[str, Any] | None,
     *,
-    run_pr_fetcher: Callable[[dict[str, Any]], list[str]] | None = None,
-) -> list[tuple[str, int]]:
+    run_pr_fetcher: Callable[[dict[str, Any]], list[str] | None] | None = None,
+) -> tuple[list[tuple[str, int]], bool]:
+    """Return (pr_refs, run_lookup_failed)."""
     refs: list[tuple[str, int]] = []
     seen: set[tuple[str, int]] = set()
+    run_lookup_failed = False
 
     candidates: list[Any] = [agent.get("prUrl"), (cached or {}).get("prUrl")]
     if not any(candidates) and run_pr_fetcher is not None:
-        candidates.extend(run_pr_fetcher(agent))
+        fetched = run_pr_fetcher(agent)
+        if fetched is None:
+            run_lookup_failed = True
+        else:
+            candidates.extend(fetched)
 
     for candidate in candidates:
         if candidate:
@@ -383,7 +394,7 @@ def extract_pr_refs(
                     refs.append(ref)
 
     if refs:
-        return refs
+        return refs, run_lookup_failed
 
     slug = extract_repo_slug(agent, cached)
     if slug:
@@ -393,7 +404,7 @@ def extract_pr_refs(
             if ref not in seen:
                 seen.add(ref)
                 refs.append(ref)
-    return refs
+    return refs, run_lookup_failed
 
 
 def classify_agent(
@@ -407,12 +418,14 @@ def classify_agent(
     include_projects: bool = False,
     keep_ids: frozenset[str] = frozenset(),
     archive_ids: frozenset[str] = frozenset(),
-    run_pr_fetcher: Callable[[dict[str, Any]], list[str]] | None = None,
+    run_pr_fetcher: Callable[[dict[str, Any]], list[str] | None] | None = None,
     now: datetime | None = None,
 ) -> tuple[Decision, list[tuple[str, int]]]:
     aid = str(agent.get("id") or agent.get("bcId") or "")
     status = str(agent.get("status") or "").upper()
-    refs = extract_pr_refs(agent, cached, run_pr_fetcher=run_pr_fetcher)
+    refs, run_lookup_failed = extract_pr_refs(
+        agent, cached, run_pr_fetcher=run_pr_fetcher
+    )
 
     if aid and aid in archive_ids:
         return Decision("ARCHIVE", "explicit", "explicit --archive-id"), refs
@@ -445,6 +458,16 @@ def classify_agent(
         ]
         if done_refs:
             return Decision("ARCHIVE", "pr-done", f"PR done: {', '.join(done_refs)}"), refs
+
+    if run_lookup_failed:
+        return (
+            Decision(
+                "KEEP",
+                "pr-unverified",
+                "could not fetch latest run metadata to check linked PRs",
+            ),
+            refs,
+        )
 
     updated = agent.get("updatedAt") or (cached or {}).get("updatedAt")
     days = age_days(updated, now=now)
@@ -724,6 +747,14 @@ def main(argv: list[str] | None = None) -> int:
         print(
             "\nRefusing --apply: local state.vscdb was unavailable so pinned sessions "
             "could not be verified. Pass --allow-unverified-pins to override.",
+            file=sys.stderr,
+        )
+        return 2
+
+    if not projects_checked and not args.include_projects:
+        print(
+            "\nRefusing --apply: GET /v1/projects failed so Cursor Project coordinators "
+            "could not be verified. Pass --include-projects to override.",
             file=sys.stderr,
         )
         return 2

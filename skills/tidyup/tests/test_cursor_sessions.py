@@ -223,6 +223,30 @@ class ClassifyAgentTests(unittest.TestCase):
         self.assertEqual((d_idle.action, d_idle.tier), ("ARCHIVE", "idle"))
 
 
+    def test_run_fetch_failure_keeps_agent_as_pr_unverified(self) -> None:
+        d, _ = cs.classify_agent(
+            {
+                "id": "bc-run-fail",
+                "status": "IDLE",
+                "updatedAt": self.iso_days_ago(45),
+                "latestRunId": "run-1",
+            },
+            None,
+            pinned_ids=frozenset(),
+            project_ids=frozenset(),
+            pr_state_fn=lambda _s, _n: "NOT_PR",
+            run_pr_fetcher=lambda _ag: None,
+            now=self.now,
+        )
+        self.assertEqual((d.action, d.tier), ("KEEP", "pr-unverified"))
+
+    def test_missing_gh_binary_returns_unknown(self) -> None:
+        cache: dict[tuple[str, int], str] = {}
+        with mock.patch.object(cs.subprocess, "run", side_effect=FileNotFoundError):
+            self.assertEqual(cs.gh_pr_state("acme/app", 7, cache), "UNKNOWN")
+        self.assertEqual(cache[("acme/app", 7)], "UNKNOWN")
+
+
 class ApiKeyAndGuardrailTests(unittest.TestCase):
     def test_api_key_precedence_and_file_formats(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -257,6 +281,33 @@ class ApiKeyAndGuardrailTests(unittest.TestCase):
             ):
                 rc = cs.main(
                     ["--apply", "--api-key", "test-key", "--state-db", str(missing_db)]
+                )
+            self.assertEqual(rc, 2)
+            mock_api.assert_not_called()
+
+    def test_refuses_apply_when_projects_cannot_be_verified(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            db = make_state_db(Path(tmp), pinned=[])
+            with (
+                mock.patch.object(
+                    cs,
+                    "list_live_agents",
+                    return_value=[
+                        {
+                            "id": "bc-old",
+                            "name": "Project or old run",
+                            "status": "IDLE",
+                            "updatedAt": "2025-01-01T00:00:00Z",
+                        }
+                    ],
+                ),
+                mock.patch.object(
+                    cs, "list_project_coordinator_ids", return_value=(frozenset(), False)
+                ),
+                mock.patch.object(cs, "api_request") as mock_api,
+            ):
+                rc = cs.main(
+                    ["--apply", "--api-key", "test-key", "--state-db", str(db)]
                 )
             self.assertEqual(rc, 2)
             mock_api.assert_not_called()
