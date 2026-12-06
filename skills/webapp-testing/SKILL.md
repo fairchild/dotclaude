@@ -187,7 +187,7 @@ For a PR that changes the UI (`pr-closeout`, Visual evidence). Run the base from
 own port, then capture both sides with the same viewport, data and steps:
 
 ```bash
-git worktree add ../base $(git merge-base HEAD origin/HEAD)   # serve it on :3001, the head on :3000
+git worktree add --detach <scratch>/base "$(git merge-base HEAD origin/main)"   # the PR's base; serve it on :3001, the head on :3000
 ```
 
 ```typescript
@@ -213,6 +213,7 @@ await page.getByText('Saved').waitFor();
 const video = page.video();
 await context.close();                       // the video file is written on close
 await video?.saveAs('shots/save-flow.webm');
+await video?.delete();
 await browser.close();
 ```
 

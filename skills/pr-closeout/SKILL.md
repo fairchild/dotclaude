@@ -1,6 +1,6 @@
 ---
 name: pr-closeout
-description: Own a pull request you opened from draft to ready to merge — before/after screenshots and a flow recording attached when it changes anything visible, CI green, every review finding given a disposition, fixed threads resolved, state verified on the current head. Use when opening a PR, after pushing to one, when review comments arrive on your PR, and before reporting a PR ready.
+description: Own a pull request you opened from draft to ready to merge — CI green, every review finding given a disposition, fixed threads resolved, state verified on the current head, and before/after screenshots plus a flow recording attached when it changes anything visible. Use when opening a PR, after pushing to one, when review comments arrive on your PR, and before reporting a PR ready.
 license: Apache-2.0
 metadata:
   status: experimental
@@ -26,12 +26,14 @@ the repo needs an approval, it comes from a pass on the head after the PR is mar
 
 A reviewer judges a visible change from what they can see, so any diff that changes what a person
 sees or does carries pictures: UI, styles, layout, copy on screen, a TUI, a rendered page or email.
-Plain CLI output can be a fenced before/after block instead of an image.
+Plain CLI output can be a fenced before/after block instead of an image. Text and docs changes
+need none unless their layout is the point.
 
 - **Before and after.** Same screen, viewport, data and state, so the pair differs only by the
   change. Before comes from the base, and the base is always reachable:
-  `git worktree add <scratch>/base $(git merge-base HEAD origin/HEAD)`, run it on its own port, and
-  capture. Forgetting to capture before you start costs a worktree, not the pair. A screen that
+  `git worktree add --detach <scratch>/base "$(git merge-base HEAD origin/<base branch>)"`, run it
+  on its own port, and capture. Quote the substitution: unquoted, a failed `merge-base` leaves
+  `git worktree add` to check out the head, and the pair shows no difference. Forgetting to capture before you start costs a worktree, not the pair. A screen that
   is new has an after only; say so.
 - **A recording for a flow.** When the change is a sequence — a form, a navigation, an animation,
   a state that changes on interaction — a still can't show it. Record the flow on the head, short,
@@ -64,9 +66,10 @@ gh pr create --draft --title "<title>" --body-file body.md \
 out of the commit: they live in the PR, not the tree.
 
 Where `--attach` isn't available — an older `gh`, or a session that reaches GitHub only through
-REST — capture anyway, keep the files where no cleanup removes them, and put a line under the
-heading saying the captures exist but weren't attached and why. The PR is not handed off as ready
-until they are attached; the missing upload is named as what remains, with its owner.
+REST — put a line under the heading saying the captures weren't attached and why, and report the
+PR blocked on them. Files in an ephemeral container don't outlive it, so whoever finishes remakes
+the captures from the recipe above: a session with `gh` 2.99.0+ and the `gh pr` commands, or the
+user from a local checkout. Name which in the report.
 
 ## Follow through
 
