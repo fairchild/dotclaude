@@ -6,7 +6,9 @@
   report, decision, or done-call. Memory and earlier context are hypotheses until
   re-checked.
 - For visible work, show the rendered result. A passing build is not evidence the
-  UI is right.
+  UI is right. A PR that changes anything visible carries before/after screenshots,
+  plus a recording for a flow, attached with `gh pr create --attach`
+  (`pr-closeout`, Visual evidence).
 - Check delegated and subagent output independently before calling anything done or
   merge-ready. A subagent's claim is not evidence.
 - End decisions with one recommended next action.

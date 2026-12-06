@@ -93,7 +93,10 @@ reviewer.
 1. **Correctness, security, data integrity, the repo's rules, loosened gates.** Read the
    surrounding code, not just the hunk.
 2. **Claims.** Open the test behind each testing claim and check it would fail for the defect it
-   names. Hold docs, comments, test names and help text the diff adds to the same standard.
+   names. Hold docs, comments, test names and help text the diff adds to the same standard. A
+   diff that changes what a person sees needs before/after screenshots in the body, and a
+   recording when it changes a flow (`pr-closeout`, Visual evidence); their absence is a
+   deferrable finding, and a capture that doesn't match the head is one too.
 3. **Approach.** Ask what the PR is for and whether a simpler shape does it: abstractions with one
    caller, options nothing uses, wrappers that only forward, code duplicating what the repo has,
    inline comments that narrate. Name the simpler alternative; "this is complex" isn't a finding.

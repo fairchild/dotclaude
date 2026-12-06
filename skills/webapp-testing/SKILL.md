@@ -181,6 +181,43 @@ await page.screenshot({ path: 'screenshots/full.png', fullPage: true });
 await page.locator('.component').screenshot({ path: 'screenshots/component.png' });
 ```
 
+### PR Evidence: Before/After and Flow Recording
+
+For a PR that changes the UI (`pr-closeout`, Visual evidence). Run the base from a worktree on its
+own port, then capture both sides with the same viewport, data and steps:
+
+```bash
+git worktree add ../base $(git merge-base HEAD origin/HEAD)   # serve it on :3001, the head on :3000
+```
+
+```typescript
+import { chromium } from 'playwright';
+
+const browser = await chromium.launch();
+for (const [side, url] of [['before', 'http://localhost:3001'], ['after', 'http://localhost:3000']]) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
+  await page.goto(`${url}/settings`);
+  await page.screenshot({ path: `shots/settings-${side}.png` });
+  await page.close();
+}
+
+const context = await browser.newContext({
+  viewport: { width: 1280, height: 800 },
+  recordVideo: { dir: 'shots/video', size: { width: 1280, height: 800 } },
+});
+const page = await context.newPage();
+await page.goto('http://localhost:3000/settings');
+await page.getByLabel('Name').fill('Ada');
+await page.getByRole('button', { name: 'Save' }).click();
+await page.getByText('Saved').waitFor();
+const video = page.video();
+await context.close();                       // the video file is written on close
+await video?.saveAs('shots/save-flow.webm');
+await browser.close();
+```
+
+Keep `shots/` out of the commit; the files are attached to the PR with `gh pr create --attach`.
+
 ### Debugging
 
 ```bash

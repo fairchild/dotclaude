@@ -173,7 +173,9 @@ Three parts of closing are the orchestrator's own and don't delegate. Re-run the
 gate on the final commit, since a gate that passed on an earlier head says
 nothing about what actually merges. Look at the rendered result — a 200 is not
 evidence. And write the pull request body from what was verified, naming the
-commit the gate ran on, so a reader can tell which head the claims belong to.
+commit the gate ran on, so a reader can tell which head the claims belong to,
+with the recording and before/after screenshots attached where there's a UI
+(`pr-closeout`, Visual evidence).
 
 ## Session brief
 
