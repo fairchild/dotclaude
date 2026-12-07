@@ -315,7 +315,7 @@ A cached environment doesn't rerun its setup script, so sessions get what `main`
 
 ### Ecosystem skills
 
-Skill installation and symlinking is driven by [`dotagents.toml`](dotagents.toml) — a manifest declaring which ecosystem skills live in `~/.agents/skills/` and how they're linked into `~/.claude/skills/`. Canonical first-party shared sources now live in [fairchild/dotfiles](https://github.com/fairchild/dotfiles/tree/master/agents/shared/first-party-skills), so dotclaude no longer declares reverse links into `~/.agents`. [`scripts/sync-dotagents.py`](scripts/sync-dotagents.py) remains the reconciler: `audit` reports drift, `sync` reconciles, and `status` is a one-liner for hooks. A SessionStart hook runs `status` each session so drift surfaces without blocking.
+Skill installation and symlinking is driven by [`dotagents.toml`](dotagents.toml) — a manifest declaring which ecosystem skills live in `~/.agents/skills/` and how they're linked into `~/.claude/skills/`. dotclaude authors the first-party skills, and [fairchild/dotfiles](https://github.com/fairchild/dotfiles) links every real skill directory in `~/.claude/skills/` into `~/.agents/skills/` so Codex and Pi see them too. dotfiles also pins third-party skills by ref in its [lock](https://github.com/fairchild/dotfiles/blob/master/agents/shared/third-party-skills.lock.json); those names stay out of `[ecosystem]`, and `[link-to-claude]` can still mirror them into `~/.claude/skills/`. [`scripts/sync-dotagents.py`](scripts/sync-dotagents.py) remains the reconciler: `audit` reports drift, `sync` reconciles, and `status` is a one-liner for hooks. A SessionStart hook runs `status` each session so drift surfaces without blocking.
 
 ## Permissions Model
 
