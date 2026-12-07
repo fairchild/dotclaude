@@ -46,6 +46,9 @@ jobs:
 
 Notes:
 
+- Unpinned, `jdx/mise-action` installs the newest mise, which drifts from what `min_version` and the lockfile were
+  tested with. Pin the action by SHA and mise through `version:`.
+- `permissions: {}` at the top and the minimum per job; `persist-credentials: false` unless a later step pushes.
 - `downloads-cas` is the download store in current mise releases. If a release moves it, `ls "$MISE_CACHE_DIR"` on a
   runner shows the new name; a wrong path costs only cache hits.
 - A task gated with `confirm` needs `mise --yes run <task>` here, or the prompt fails the step.
