@@ -21,10 +21,12 @@ The manifest has three sections:
                     edit the lockfile).
 
   [link-to-claude]  skill-name = true
-                    Of the ecosystem skills, which should also appear
-                    in ~/.claude/skills/ as symlinks pointing back into
-                    ~/.agents/skills/. Symlinks in this direction make
-                    ecosystem skills visible to Claude Code.
+                    Skills in ~/.agents/skills/ that should also appear
+                    in ~/.claude/skills/ as symlinks pointing back. The
+                    source is an [ecosystem] install or a third-party
+                    pin from the fairchild/dotfiles lock. Symlinks in
+                    this direction make those skills visible to Claude
+                    Code.
 
   [share-to-agents] skill-name = true
                     Of the dotclaude-authored skills (real dirs under
@@ -112,7 +114,7 @@ def die(msg: str) -> None:
 @dataclass
 class Manifest:
     ecosystem: dict[str, str]           # name → "github-org/repo"
-    link_to_claude: dict[str, bool]     # ecosystem entries that mirror into ~/.claude/skills/
+    link_to_claude: dict[str, bool]     # ~/.agents/skills entries that mirror into ~/.claude/skills/
     share_to_agents: dict[str, bool]    # dotclaude entries that mirror into ~/.agents/skills/
 
     @classmethod
@@ -124,27 +126,15 @@ class Manifest:
             share_to_agents={k: v for k, v in raw.get("share-to-agents", {}).items() if v is True},
         )
 
-        # Two structural invariants. Violations are operator errors
-        # (typos, copy-paste mistakes) we want to surface loudly at
-        # load time rather than have produce silent "missing symlink"
-        # reports during sync.
-
-        # ecosystem ∩ share-to-agents would mean symlinks pointing in
-        # opposite directions for the same name — a cycle. (This also
-        # catches the link-to-claude ∩ share-to-agents case, since
-        # link-to-claude entries must be in ecosystem per the next
-        # check.)
-        overlap = set(manifest.ecosystem) & set(manifest.share_to_agents)
+        # A name in share-to-agents and in either ecosystem or
+        # link-to-claude would mean symlinks pointing in opposite
+        # directions for the same name — a cycle. A link-to-claude
+        # entry may come from the dotfiles lock rather than ecosystem,
+        # so a typo there shows up in audit as a missing or dangling
+        # link instead of failing here.
+        overlap = (set(manifest.ecosystem) | set(manifest.link_to_claude)) & set(manifest.share_to_agents)
         if overlap:
-            die(f"Skills in both [ecosystem] and [share-to-agents]: {', '.join(sorted(overlap))}")
-
-        # link-to-claude ⊆ ecosystem — a link-to-claude entry needs an
-        # ecosystem install to point at. Without this check, a typo
-        # would manifest as a quiet "target not found" during sync
-        # with no signal that the manifest itself is inconsistent.
-        unknown = set(manifest.link_to_claude) - set(manifest.ecosystem)
-        if unknown:
-            die(f"Skills in [link-to-claude] but not [ecosystem]: {', '.join(sorted(unknown))}")
+            die(f"Skills in [share-to-agents] and [ecosystem] or [link-to-claude]: {', '.join(sorted(overlap))}")
 
         return manifest
 
@@ -192,6 +182,7 @@ class LinkCheck:
     expected: str
     actual: str | None
     ok: bool
+    dangling: bool = False
 
     @property
     def as_row(self) -> str:
@@ -200,6 +191,8 @@ class LinkCheck:
             return f"| {self.name} | ok | {self.actual} |"
         if self.actual is None:
             detail = "**missing**"
+        elif self.dangling:
+            detail = f"**dangling** → {self.actual}"
         elif self.actual == "(real directory)":
             detail = f"**conflict** {self.actual}"
         else:
@@ -223,7 +216,9 @@ def check_link(name: str, link_dir: Path, target_dir: Path) -> LinkCheck:
         case "symlink":
             actual = str(readlink(link))
             # Accept both relative and absolute forms — see note above.
-            return LinkCheck(name, expected, actual, ok=actual in (expected, str(target)))
+            if actual not in (expected, str(target)):
+                return LinkCheck(name, expected, actual, ok=False)
+            return LinkCheck(name, expected, actual, ok=target.exists(), dangling=not target.exists())
         case "directory":
             return LinkCheck(name, expected, "(real directory)", ok=False)
         case _:
@@ -284,7 +279,7 @@ def audit(manifest: Manifest) -> int:
     # surface so drift is at least visible.
     print("\n## Unmanaged Skills in ~/.agents/skills/\n")
     if AGENTS_SKILLS.exists():
-        managed = set(manifest.ecosystem) | set(manifest.share_to_agents)
+        managed = set(manifest.ecosystem) | set(manifest.link_to_claude) | set(manifest.share_to_agents)
         unmanaged = sorted(p for p in AGENTS_SKILLS.iterdir()
                            if not p.name.startswith(".") and p.name not in managed)
         if unmanaged:

@@ -11,15 +11,13 @@
 
 # Ecosystem skills — installed by `skills` CLI into ~/.agents/skills/
 # Format: skill-name = "github-org/repo"
+#
+# Third-party skills pinned in fairchild/dotfiles
+# (agents/shared/third-party-skills.lock.json) are not listed here: the
+# lock installs them into ~/.agents/skills/ by ref and tree, and only one
+# tool should manage each name.
 [ecosystem]
-apple-hig-designer = "jamesrochabrun/skills"
-apple-ui-designer = "heyman333/atelier-ui"
 better-auth-best-practices = "better-auth/skills"
-caveman = "mattpocock/skills"
-diagnose = "mattpocock/skills"
-find-skills = "roin-orca/skills"
-firecrawl = "firecrawl/cli"
-firecrawl-agent = "firecrawl/cli"
 firecrawl-build-interact = "firecrawl/cli"
 firecrawl-build-onboarding = "firecrawl/cli"
 firecrawl-build-scrape = "firecrawl/cli"
@@ -48,25 +46,9 @@ firecrawl-seo-audit = "firecrawl/cli"
 firecrawl-shop = "firecrawl/cli"
 firecrawl-website-design-clone = "firecrawl/cli"
 firecrawl-workflows = "firecrawl/cli"
-fun-brainstorming = "roin-orca/skills"
-grill-me = "mattpocock/skills"
-grill-with-docs = "mattpocock/skills"
-improve-codebase-architecture = "mattpocock/skills"
-macos-development = "rshankras/claude-code-apple-skills"
-prototype = "mattpocock/skills"
-setup-matt-pocock-skills = "mattpocock/skills"
-slidev = "antfu/skills"
-tdd = "mattpocock/skills"
-to-issues = "mattpocock/skills"
-to-prd = "mattpocock/skills"
-triage = "mattpocock/skills"
-vercel-react-best-practices = "vercel-labs/agent-skills"
-web-design-guidelines = "vercel-labs/agent-skills"
-write-a-skill = "mattpocock/skills"
-zoom-out = "mattpocock/skills"
 
-# Ecosystem skills to also symlink into ~/.claude/skills/
-# (skills CLI may already create these — sync verifies and repairs)
+# Skills in ~/.agents/skills/ to also symlink into ~/.claude/skills/, whether
+# [ecosystem] or the dotfiles lock installed them. sync verifies and repairs.
 [link-to-claude]
 apple-hig-designer = true
 apple-ui-designer = true
@@ -79,7 +61,6 @@ firecrawl-monitor = false
 firecrawl-parse = false
 firecrawl-scrape = false
 firecrawl-search = false
-fun-brainstorming = true
 grill-me = true
 grill-with-docs = true
 improve-codebase-architecture = true
@@ -92,9 +73,9 @@ to-prd = true
 triage = true
 zoom-out = true
 
-# Reverse sharing is the exception. Canonical first-party shared sources live
-# in fairchild/dotfiles and are materialized into ~/.agents/skills/ there; this
-# table is for dotclaude-only skills that genuinely need to flow the other way.
+# Reverse sharing is the exception. dotclaude authors first-party skills and
+# fairchild/dotfiles links every real skill dir in ~/.claude/skills/ into
+# ~/.agents/skills/; this table covers machines without dotfiles.
 # personal-writing-style qualifies because the voice it encodes is the owner's
 # rather than this repo's, and it applies wherever they write — Codex included.
 [share-to-agents]
