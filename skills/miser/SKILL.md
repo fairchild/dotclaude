@@ -37,9 +37,12 @@ repo's existing file name (`.mise.toml` or `mise.toml`).
 - Run `mise lock` after any `[tools]` change. `mise lock --check` is offline and fast, so CI runs it.
 - Automation sets `MISE_LOCKED=1` for the whole job. `--locked` on one step misses the lazy tools `mise run` installs
   later, and those rewrite the lockfile.
-- Prefer core and aqua backends (checksums, provenance). Disabling `asdf` and `vfox` stops a fallback to plugins that
-  run arbitrary code; re-enable `vfox` only for a tool that ships nowhere else.
-- `minimum_release_age` skips fresh releases; a version already locked still installs.
+- Prefer core, aqua and github backends (checksums, provenance). `npm:` and `pypi:` lock the version and dependency
+  graph but no checksum; `mise lock --check` prints what each entry verified, so read it after a relock. Disabling
+  `asdf` and `vfox` stops a fallback to plugins that run arbitrary code; re-enable `vfox` only for a tool that ships
+  nowhere else.
+- `minimum_release_age` skips fresh releases (mise's default is 24h); a version already locked still installs.
+- `locked_require_checksum` refuses a locked artifact that has no checksum in the lockfile.
 - `min_version`: the oldest mise that parses every key used, at or above the latest security-advisory fix, no higher
   than what the team runs. `{ hard = "…", soft = "…" }` warns below `soft`.
 
@@ -49,11 +52,16 @@ lockfile = true
 lockfile_platforms = ["macos-arm64", "linux-x64"]
 minimum_release_age = "7d"
 disable_backends = ["asdf", "vfox"]
+locked_require_checksum = true
 github.gh_cli_tokens = true        # avoid GitHub's anonymous rate limit
 github.use_git_credentials = true
 ```
 
 mise ignores `[settings]` in an untrusted file, so these protect a checkout only after `mise trust`.
+
+`gh_cli_tokens` reads only gh's `hosts.yml`; `gh auth login` on macOS keeps the token in the Keychain, so mise finds
+none. The fix, `github.credential_command`, is global-only: set it in the machine config
+([references/global-config.md](references/global-config.md)), and pass `GITHUB_TOKEN` in CI.
 
 ## Tasks: described and thin
 
@@ -99,13 +107,21 @@ pinned, the download cache keyed on the lockfile, and minimal permissions.
 [references/github-actions.md](references/github-actions.md) has the job and the reason for each choice; read it before
 touching a workflow.
 
+## Machine-wide config
+
+A dotfiles repo that manages global tools keeps a public `conf.d` fragment and a committed lockfile, and leaves
+`~/.config/mise/config.toml` private. Rarely used tools stay pinned and locked with `lazy = true`.
+[references/global-config.md](references/global-config.md) has the layout, the lockfile handling and the machine
+settings; read it before changing global mise config.
+
 ## Left out on purpose
 
 hk/prek, `[daemons]`, `enter` hooks that run setup, and CI jobs that push fixes. Add one when the repo asks.
 
 ## Audit checklist
 
-- [ ] No `latest`; lockfile committed for every platform; `mise lock --check` in CI.
+- [ ] No `latest`; lockfile committed for every platform; `mise lock --check` in CI, and its per-entry verification
+      read after each relock.
 - [ ] The `[settings]` block above and `min_version` present.
 - [ ] Every task described, calling a script, arguments through `usage`; `confirm` and `lock` where they apply.
 - [ ] Setup trusts known configs by name and installs locked; a fresh worktree leaves `mise.lock` unchanged.

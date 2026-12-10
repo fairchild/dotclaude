@@ -1,8 +1,21 @@
+# Follows skills/miser: requested versions here, exact versions in mise.lock.
+# CI installs the same majors through setup actions (bun 1.4, Node 22).
+min_version = { soft = "2026.12.1" }
+
+[settings]
+lockfile = true
+lockfile_platforms = ["macos-arm64", "linux-x64", "linux-arm64"]
+minimum_release_age = "7d"
+disable_backends = ["asdf", "vfox"]
+locked_require_checksum = true
+github.gh_cli_tokens = true
+github.use_git_credentials = true
+
 [tools]
-node = "lts"
+node = "22"
 python = "3.13"
-bun = "latest"
-uv = "latest"
+bun = "1.4"
+uv = "0.13"
 
 [task_config]
 includes = ["scripts"]
