@@ -61,7 +61,8 @@ mise ignores `[settings]` in an untrusted file, so these protect a checkout only
 
 `gh_cli_tokens` reads only gh's `hosts.yml`; `gh auth login` on macOS keeps the token in the Keychain, so mise finds
 none. The fix, `github.credential_command`, is global-only: set it in the machine config
-([references/global-config.md](references/global-config.md)), and pass `GITHUB_TOKEN` in CI.
+([references/global-config.md](references/global-config.md)), resolving gh with `mise which gh` because the command runs
+without shims on `PATH`, and pass `GITHUB_TOKEN` in CI.
 
 ## Tasks: described and thin
 

@@ -57,7 +57,7 @@ paranoid = ["plugins", "provenance"]
 locked_require_checksum = true
 
 [settings.github]
-credential_command = 'gh auth token --hostname "$MISE_CREDENTIAL_HOST"'
+credential_command = '"$(mise which gh)" auth token --hostname "$MISE_CREDENTIAL_HOST"'
 ```
 
 - `paranoid = ["provenance"]` turns on `locked_verify_provenance`, so installs re-check attestations and spend GitHub
@@ -65,7 +65,9 @@ credential_command = 'gh auth token --hostname "$MISE_CREDENTIAL_HOST"'
   to each file's contents and turns off scripted trust.
 - `github.gh_cli_tokens` (on by default) reads only gh's `hosts.yml`. `gh auth login` on macOS keeps the token in the
   Keychain, so `mise token github` prints `(none)` while `gh auth status` succeeds. `credential_command` is global-only,
-  which is why it belongs here and not in a project config. It runs with mise's shims removed from `PATH`, so on a
-  fresh machine install gh first and export `GITHUB_TOKEN="$(mise exec gh -- gh auth token)"` for the first install.
+  which is why it belongs here and not in a project config. It runs with mise's shims removed from `PATH`, so a bare
+  `gh` installed by mise is not found and mise falls back to anonymous requests without an error; `mise which gh`
+  resolves the real binary, and `mise token github` names the source in use. On a fresh machine gh is not installed
+  yet, so install it first and export `GITHUB_TOKEN="$(mise exec gh -- gh auth token)"` for the first install.
 - The mise binary itself comes from the bootstrap script, pinned by version and SHA-256 per platform. Hold that pin to
   the same release age as the tools, and install it in any CI job that validates a pin bump.
