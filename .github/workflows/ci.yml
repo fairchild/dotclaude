@@ -91,6 +91,7 @@ jobs:
       - run: bun webui/scan.ts --public --skip-validation
         env:
           CLAUDE_DIR: .
+      - run: node --test .github/scripts/package-webui.test.mjs
       - run: node .github/scripts/package-webui.mjs
       - run: ./node_modules/.bin/playwright install --with-deps chromium && ./node_modules/.bin/playwright test
         working-directory: webui
