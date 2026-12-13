@@ -89,7 +89,7 @@ read_the_workflow() {
   fi
   suites=$(printf '%s\n' "$definition" | grep -oE "',[a-zA-Z0-9_-]+,'" | tr -d "'," || true)
   [ -n "$suite" ] || suite=$(printf '%s\n' "$suites" | sed -n 1p)
-  if ! printf '%s\n' "$suites" | grep -qxF -- "$suite"; then
+  if ! printf '%s\n' "$suites" | grep -xF -- "$suite" > /dev/null; then
     say_err "no suite '${suite}' in ${workflow}; it has: $(printf '%s' "$suites" | paste -sd' ' -)"
     exit 2
   fi
