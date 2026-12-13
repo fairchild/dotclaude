@@ -1,5 +1,6 @@
 # Follows skills/miser: requested versions here, exact versions in mise.lock.
-# CI installs the same majors through setup actions (bun 1.4, Node 22).
+# CI pins its own versions in setup actions: bun 1.4.0, Node 22 (24 in the gondolin
+# job and one verify-skill-server matrix leg) and uv 0.11.14, older than uv here.
 min_version = { soft = "2026.12.1" }
 
 [settings]
