@@ -197,7 +197,7 @@ refuse_to_race_an_earlier_dispatch() {
       say "${red}cannot read run ${id}, so cannot tell whether it waits for pr-${pr}${off}"
       exit 1
     fi
-    if printf '%s\n' "$labels" | grep -qx "pr-${pr}"; then
+    if printf '%s\n' "$labels" | grep -xF "pr-${pr}" > /dev/null; then
       say "${red}run ${id} already has a job waiting for pr-${pr}; cancel it first: gh run cancel ${id} --repo ${repo}${off}"
       exit 1
     fi
@@ -379,7 +379,7 @@ the_run_our_runner_took() {
   for _ in $(seq 1 "$2"); do
     for id in $(gh run list --repo "$repo" --workflow "$workflow" --event workflow_dispatch \
       --created ">=$1" --json databaseId --jq '.[].databaseId' 2> /dev/null); do
-      if gh api "repos/${repo}/actions/runs/${id}/jobs" --jq '.jobs[].runner_name // empty' 2> /dev/null | grep -qxF "$name"; then
+      if gh api "repos/${repo}/actions/runs/${id}/jobs" --jq '.jobs[].runner_name // empty' 2> /dev/null | grep -xF -- "$name" > /dev/null; then
         echo "$id"
         return 0
       fi
