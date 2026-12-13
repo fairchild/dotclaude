@@ -18,9 +18,29 @@ mise run doctor      # read-only check of the result
 
 `bootstrap` clones `origin` into `~/.claude` on `main` and seeds `settings.json` from `settings.example.json`. When `~/.claude` is already an independent clone it fast-forwards it instead. Anything else at that path (a plain directory, a symlink) is moved to `~/.local/share/dotclaude/migration-backups/` first, and its runtime data (sessions, memory, `settings.json`) stays there until you copy it back. It refuses to touch a git worktree; see [Rollback and recovery](#rollback-and-recovery). `bash setup.sh` runs the same bootstrap after installing mise, the runtimes, and Claude Code.
 
-`doctor` checks that `~/.claude` is an independent clone on `main` with no tracked drift, matches the last fetched `origin/main`, has a valid `settings.json`, and has the skill links `dotagents.toml` declares. `mise run sync` is the strict fast-forward: it refuses on any tracked or unignored drift, where `deploy.sh` warns and tries anyway.
+`doctor` checks that `~/.claude` is an independent clone on `main` with no tracked drift, matches the last fetched `origin/main`, has a valid `settings.json`, and has the required skill links. `mise run sync` fast-forwards tracked source and refuses on tracked or unignored drift.
 
-Close every Claude Code session before moving `~/.claude`; a running one may recreate it.
+Close every Claude Code session before moving `~/.claude`. A running one may recreate it.
+
+### Shared skills
+
+Bootstrap and source updates work without a shared skill provider.
+After installing or updating shared skills, run
+`uv run --script ~/.claude/scripts/sync-dotagents.py sync --links-only`.
+The runtime manifest controls both directions.
+
+| Manifest section | What it controls |
+| --- | --- |
+| `[ecosystem]` | Full `sync` installs these skills via the skills CLI. Keep externally pinned names out of this section. |
+| `[link-to-claude]` | Link a selected skill from `~/.agents/skills` into Claude. For external skills, both paths absent means unavailable. |
+| `[share-to-agents]` | Link a local skill out to the shared directory. Private, ignored sources can be absent when there is no link. |
+
+Use `uv run --script ~/.claude/scripts/sync-dotagents.py audit --links-only --strict`
+for a detailed link report or `status --links-only` for a summary. Without
+`--links-only`, both commands also count missing ecosystem installs.
+`doctor` checks links independently of those extra installs. A target
+needs a `SKILL.md`. Sync fixes missing or misdirected links when the target
+is valid. Inspect conflicting local files or directories before moving them.
 
 ## Auto-Deploy
 

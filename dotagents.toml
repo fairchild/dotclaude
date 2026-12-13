@@ -47,12 +47,14 @@ firecrawl-shop = "firecrawl/cli"
 firecrawl-website-design-clone = "firecrawl/cli"
 firecrawl-workflows = "firecrawl/cli"
 
-# Skills in ~/.agents/skills/ to also symlink into ~/.claude/skills/, whether
-# [ecosystem] or the dotfiles lock installed them. sync verifies and repairs.
+# Select shared skills for Claude. Outside [ecosystem], a skill is optional
+# until a provider installs it in ~/.agents/skills/ or a Claude link exists.
 [link-to-claude]
 apple-hig-designer = true
 apple-ui-designer = true
+cloudflare = true
 diagnose = true
+durable-objects = true
 find-skills = true
 firecrawl = true
 # The firecrawl bundle only ever installed `firecrawl` and `firecrawl-agent`;
@@ -71,6 +73,9 @@ tdd = true
 to-issues = true
 to-prd = true
 triage = true
+workers-best-practices = true
+workers-development = true
+wrangler = true
 zoom-out = true
 
 # Reverse sharing is the exception. dotclaude authors first-party skills and
