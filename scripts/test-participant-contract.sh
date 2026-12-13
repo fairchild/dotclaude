@@ -55,7 +55,8 @@ find "$fixture_home/.local/share/dotclaude/migration-backups" -name local.txt \
 [[ -d "$runtime/.git" && ! -L "$runtime" ]]
 [[ "$(git -C "$runtime" branch --show-current)" == main ]]
 
-mkdir -p "$runtime/sessions"
+mkdir -p "$runtime/sessions" "$runtime/uploads"
+touch "$runtime/uploads/private.txt" "$runtime/policy-limits.json.signature.json" "$runtime/remote-settings.json.synced-at"
 printf '{"private": "not printed"}\n' > "$runtime/sessions/current.json"
 printf 'LOCAL_ONLY=not-printed\n' > "$runtime/.env"
 mkdir -p \
@@ -79,6 +80,9 @@ run_links() {
 }
 run_links audit --strict --links-only > "$tmp/standalone-links.log"
 run_links status --links-only | grep 'dotagents ✓'
+# The default manifest also passes the full session check without a provider.
+run_links audit --strict > "$tmp/standalone-full.log"
+run_links status | grep 'dotagents ✓'
 [[ ! -e "$fixture_home/.agents" ]]
 
 # Without Git, an ignored source cannot be verified as private. Report the
