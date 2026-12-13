@@ -1,85 +1,17 @@
-# dotagents.toml — Manifest for ~/.agents skill management
-#
-# Managed in dotclaude; synced with `./scripts/sync-dotagents.py`
-#
-# This file declares the intended state of ~/.agents and the symlink
-# relationships between ~/.claude/skills/ and ~/.agents/skills/.
-# Single source of truth — no separate dotagents repo needed.
-#
-# The sync script also writes the relevant block of ~/.claude/.gitignore
-# from [link-to-claude] so the gitignore can't drift from the manifest.
+# dotagents.toml selects shared skills and the direction of each link.
+# fairchild/dotfiles pins third-party installs in agents/shared/third-party-skills.lock.json.
+# Any provider can populate ~/.agents/skills/. With no provider, these
+# selections are optional until a Claude link exists.
+# scripts/sync-dotagents.py generates the matching block of .gitignore.
 
-# Ecosystem skills — installed by `skills` CLI into ~/.agents/skills/
-# Format: skill-name = "github-org/repo"
-[ecosystem]
-apple-hig-designer = "jamesrochabrun/skills"
-apple-ui-designer = "heyman333/atelier-ui"
-better-auth-best-practices = "better-auth/skills"
-caveman = "mattpocock/skills"
-diagnose = "mattpocock/skills"
-find-skills = "roin-orca/skills"
-firecrawl = "firecrawl/cli"
-firecrawl-agent = "firecrawl/cli"
-firecrawl-build-interact = "firecrawl/cli"
-firecrawl-build-onboarding = "firecrawl/cli"
-firecrawl-build-scrape = "firecrawl/cli"
-firecrawl-build-search = "firecrawl/cli"
-firecrawl-company-directories = "firecrawl/cli"
-firecrawl-competitive-intel = "firecrawl/cli"
-firecrawl-crawl = "firecrawl/cli"
-firecrawl-dashboard-reporting = "firecrawl/cli"
-firecrawl-deep-research = "firecrawl/cli"
-firecrawl-demo-walkthrough = "firecrawl/cli"
-firecrawl-download = "firecrawl/cli"
-firecrawl-interact = "firecrawl/cli"
-firecrawl-knowledge-base = "firecrawl/cli"
-firecrawl-knowledge-ingest = "firecrawl/cli"
-firecrawl-lead-gen = "firecrawl/cli"
-firecrawl-lead-research = "firecrawl/cli"
-firecrawl-map = "firecrawl/cli"
-firecrawl-market-research = "firecrawl/cli"
-firecrawl-monitor = "firecrawl/cli"
-firecrawl-parse = "firecrawl/cli"
-firecrawl-qa = "firecrawl/cli"
-firecrawl-research-papers = "firecrawl/cli"
-firecrawl-scrape = "firecrawl/cli"
-firecrawl-search = "firecrawl/cli"
-firecrawl-seo-audit = "firecrawl/cli"
-firecrawl-shop = "firecrawl/cli"
-firecrawl-website-design-clone = "firecrawl/cli"
-firecrawl-workflows = "firecrawl/cli"
-fun-brainstorming = "roin-orca/skills"
-grill-me = "mattpocock/skills"
-grill-with-docs = "mattpocock/skills"
-improve-codebase-architecture = "mattpocock/skills"
-macos-development = "rshankras/claude-code-apple-skills"
-prototype = "mattpocock/skills"
-setup-matt-pocock-skills = "mattpocock/skills"
-slidev = "antfu/skills"
-tdd = "mattpocock/skills"
-to-issues = "mattpocock/skills"
-to-prd = "mattpocock/skills"
-triage = "mattpocock/skills"
-vercel-react-best-practices = "vercel-labs/agent-skills"
-web-design-guidelines = "vercel-labs/agent-skills"
-write-a-skill = "mattpocock/skills"
-zoom-out = "mattpocock/skills"
-
-# Ecosystem skills to also symlink into ~/.claude/skills/
-# (skills CLI may already create these — sync verifies and repairs)
 [link-to-claude]
 apple-hig-designer = true
 apple-ui-designer = true
+cloudflare = true
 diagnose = true
+durable-objects = true
 find-skills = true
 firecrawl = true
-# The firecrawl bundle only ever installed `firecrawl` and `firecrawl-agent`;
-# these four have no source in ~/.agents/skills to link against.
-firecrawl-monitor = false
-firecrawl-parse = false
-firecrawl-scrape = false
-firecrawl-search = false
-fun-brainstorming = true
 grill-me = true
 grill-with-docs = true
 improve-codebase-architecture = true
@@ -90,11 +22,14 @@ tdd = true
 to-issues = true
 to-prd = true
 triage = true
+workers-best-practices = true
+workers-development = true
+wrangler = true
 zoom-out = true
 
-# Reverse sharing is the exception. Canonical first-party shared sources live
-# in fairchild/dotfiles and are materialized into ~/.agents/skills/ there; this
-# table is for dotclaude-only skills that genuinely need to flow the other way.
+# Reverse sharing is the exception. dotclaude authors first-party skills and
+# fairchild/dotfiles links every real skill dir in ~/.claude/skills/ into
+# ~/.agents/skills/; this table covers machines without dotfiles.
 # personal-writing-style qualifies because the voice it encodes is the owner's
 # rather than this repo's, and it applies wherever they write — Codex included.
 [share-to-agents]

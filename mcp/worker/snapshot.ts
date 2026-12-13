@@ -4,7 +4,7 @@ import { cpSync, chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readF
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { directoryMarkdown, escapeHtml, renderSkillPage, validateSkillName, type Download } from "./skill-page.ts";
+import { directoryMarkdown, escapeHtml, renderFilePage, renderSkillPage, validateSkillName, type Download } from "./skill-page.ts";
 
 import { inside, readSkillFile } from "../core/files.ts";
 import { scanCatalog } from "../core/manifest.ts";
@@ -51,7 +51,9 @@ const publicDir = join(staging, "public");
 try {
   mkdirSync(join(publicDir, "skills"), { recursive: true });
   cpSync(join(templateDir, "library.css"), join(publicDir, "library.css"));
+  cpSync(join(templateDir, "library.js"), join(publicDir, "library.js"));
   cpSync(join(templateDir, "fonts"), join(publicDir, "fonts"), { recursive: true });
+  cpSync(join(templateDir, "..", "CHANGELOG.md"), join(publicDir, "changelog.md"));
 
   const portable = catalog.skills.filter((s) => s.tier === "portable");
   const excluded = catalog.skills.filter((s) => s.tier !== "portable");
@@ -93,6 +95,7 @@ try {
 
   // Detail pages are separate from resource paths so skill files stay byte-exact.
   const detailTemplate = readFileSync(join(templateDir, "skill.html"), "utf-8");
+  const fileTemplate = readFileSync(join(templateDir, "file.html"), "utf-8");
   mkdirSync(join(publicDir, "skill"), { recursive: true });
   for (const { entry } of portable) {
     const name = String(entry.frontmatter.name);
@@ -104,6 +107,12 @@ try {
       detailTemplate, name, String(entry.frontmatter.description ?? ""), markdown,
       paths, downloads[name], origin, { bytes, source: source?.skill(name) },
     ));
+    // Reading pages sit beside the bytes, under /view/, so /skills/ stays byte-exact.
+    for (const path of paths) {
+      const target = join(publicDir, "view", name, `${path}.html`);
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, renderFilePage(fileTemplate, name, path, readFileSync(join(publicDir, "skills", name, path)), paths, origin));
+    }
   }
 
   const xml = (text: string) => text.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -137,7 +146,8 @@ ${portable.map(({ entry }) => `- [${entry.frontmatter.name}](/skill/${encodeURIC
 ## Other access
 
 - [Catalog manifest](/manifest.json): file sizes, SHA-256 digests, and package downloads.
-- MCP clients can connect to POST /mcp. Ordinary HTTP downloads require no MCP setup.
+- MCP clients on protocol revision 2026-07-28 can connect to POST /mcp. Ordinary HTTP downloads require no MCP setup.
+- [Changelog](/changelog.md): what changed in this service and package, newest first.
 `;
   writeFileSync(join(publicDir, "llms.txt"), catalogMarkdown);
   writeFileSync(join(publicDir, "index.json"), JSON.stringify({
@@ -145,7 +155,8 @@ ${portable.map(({ entry }) => `- [${entry.frontmatter.name}](/skill/${encodeURIC
     mcp: "/mcp",
     manifest: "/manifest.json",
     instructions: "/llms.txt",
-    specification: "https://github.com/modelcontextprotocol/ext-skills",
+    changelog: "/changelog.md",
+    specification: "https://github.com/modelcontextprotocol/ext-skills/blob/main/specification/beta/skills.mdx",
   }, null, 2));
 
   const rows = portable
@@ -230,7 +241,7 @@ export function libraryIntro(count: number): { title: string; lead: Copy; body: 
     lead: [`A library of ${count} agent ${count === 1 ? "skill" : "skills"}: folders of instructions and supporting files that teach an AI agent a specific task.`],
     body: [
       "Read each skill here, then install it by pasting a prompt into your agent or by downloading a verified archive. ",
-      "MCP (Model Context Protocol) clients can also connect and load skills through the experimental ",
+      "MCP (Model Context Protocol) clients can also connect and load skills through the ",
       { text: "Skills over MCP extension", href: "https://github.com/modelcontextprotocol/ext-skills" }, ".",
     ],
   };

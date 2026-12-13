@@ -978,6 +978,13 @@ def test_update_legacy_db_upgrade() -> None:
             f"conductor,claude-sonnet-4-5-20250929,{session_file}",
         ], model_rows
 
+        cache_write_1h = duckdb_query(
+            db_path,
+            "SELECT cache_write_1h_tokens FROM messages "
+            "WHERE harness='claude_code' AND role='assistant';",
+        )
+        assert cache_write_1h == ["0"], cache_write_1h
+
         canonical_count = duckdb_query(
             db_path,
             "SELECT COUNT(*) FROM information_schema.tables "
@@ -1128,6 +1135,111 @@ def test_update_failure_is_atomic() -> None:
         ) == ["hello"]
 
 
+@test("a failed Codex load keeps its previous rows and publishes Claude")
+def test_update_commits_each_harness() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp) / "home"
+        home.mkdir()
+        session_file = write_fixture(home)
+        _, codex_file = write_codex_fixture(home)
+        db_path = Path(tmp) / "usage.duckdb"
+        env = make_env(home, db_path)
+        assert_ok(run([str(SCRIPT_PATH), "reload"], env=env))
+        codex_rows = "SELECT COUNT(*) FROM messages WHERE harness='codex';"
+        assert duckdb_query(db_path, codex_rows) == ["2"]
+
+        good_codex = codex_file.read_text()
+        session_file.write_text(session_file.read_text().replace("hello", "changed"))
+        codex_file.write_text(good_codex + "{not json\n")
+        result = run([str(SCRIPT_PATH), "update"], env=env)
+        assert_ok(result)
+        assert "codex load failed" in result.stderr, result.stderr
+        assert duckdb_query(
+            db_path,
+            "SELECT content FROM messages WHERE harness='claude_code' AND role='user';",
+        ) == ["changed"]
+        assert duckdb_query(db_path, codex_rows) == ["2"]
+        assert duckdb_query(db_path, "SELECT COUNT(*) FROM codex_token_counts;") == ["1"]
+        assert duckdb_query(
+            db_path, "SELECT value FROM _metadata WHERE key='failed_harnesses';"
+        ) == ["codex"]
+
+        codex_file.write_text(good_codex.replace("working tree clean", "retried"))
+        result = run([str(SCRIPT_PATH), "update"], env=env)
+        assert_ok(result)
+        assert "codex load failed" not in result.stderr, result.stderr
+        assert duckdb_query(
+            db_path,
+            "SELECT content FROM messages WHERE harness='codex' AND role='assistant';",
+        ) == ["retried"]
+        assert duckdb_query(
+            db_path, "SELECT COUNT(*) FROM _metadata WHERE key='failed_harnesses';"
+        ) == ["0"]
+
+
+@test("a reload with a failing harness publishes the rest and retries it")
+def test_reload_commits_each_harness() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp) / "home"
+        home.mkdir()
+        write_fixture(home)
+        _, codex_file = write_codex_fixture(home)
+        good_codex = codex_file.read_text()
+        codex_file.write_text(good_codex + "{not json\n")
+        db_path = Path(tmp) / "usage.duckdb"
+        env = make_env(home, db_path)
+
+        result = run([str(SCRIPT_PATH), "reload"], env=env)
+        assert_ok(result)
+        assert "codex load failed" in result.stderr, result.stderr
+        assert duckdb_query(
+            db_path, "SELECT COUNT(*) FROM messages WHERE harness='claude_code';"
+        ) == ["2"]
+        assert duckdb_query(db_path, "SELECT COUNT(*) FROM codex_token_counts;") == ["0"]
+        assert duckdb_query(
+            db_path, "SELECT COUNT(*) FROM _loaded_files WHERE source_kind='codex';"
+        ) == ["0"]
+
+        codex_file.write_text(good_codex)
+        assert_ok(run([str(SCRIPT_PATH), "update"], env=env))
+        assert duckdb_query(db_path, "SELECT COUNT(*) FROM codex_token_counts;") == ["1"]
+        assert duckdb_query(
+            db_path, "SELECT COUNT(*) FROM messages WHERE harness='codex';"
+        ) == ["2"]
+
+
+@test("Codex loads in batches match a single pass")
+def test_codex_batches_match_single_pass() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp) / "home"
+        home.mkdir()
+        for n in range(5):
+            write_codex_fixture(
+                home, session_id=f"019e6296-7f0f-7090-8572-a48ddfa5d3{n:02d}"
+            )
+        snapshots = []
+        for batch in ("1", "100"):
+            db_path = Path(tmp) / f"usage-{batch}.duckdb"
+            env = make_env(home, db_path)
+            env["ANALYZE_USAGE_CODEX_BATCH_FILES"] = batch
+            assert_ok(run([str(SCRIPT_PATH), "reload"], env=env))
+            snapshots.append(
+                [
+                    duckdb_query(db_path, f"SELECT * FROM {table} ORDER BY ALL;")
+                    for table in ("codex_session_meta", "codex_tools", "codex_token_counts")
+                ]
+                + [
+                    duckdb_query(
+                        db_path,
+                        "SELECT uuid, session_id, role, model, content FROM messages "
+                        "WHERE harness='codex' ORDER BY ALL;",
+                    )
+                ]
+            )
+        assert snapshots[0] == snapshots[1]
+        assert len(snapshots[0][2]) == 5, snapshots[0][2]
+
+
 @test("cost accounting charges each assistant turn once")
 def test_turn_level_cost_accounting() -> None:
     with tempfile.TemporaryDirectory() as tmp:
@@ -1162,6 +1274,344 @@ def test_turn_level_cost_accounting() -> None:
         assert usage == ["1,10,5,0.000105"], usage
 
 
+def split_turn_into_block_records(session_file: Path) -> None:
+    """Rewrite the fixture's assistant turn the way Claude Code logs it: one
+    record per content block, each repeating the turn's usage, the earlier
+    ones carrying the partial output count seen while streaming."""
+    entries = [json.loads(line) for line in session_file.read_text().splitlines()]
+    index, assistant = next(
+        (i, e) for i, e in enumerate(entries) if e.get("type") == "assistant"
+    )
+    assistant["message"]["id"] = "msg_turn_1"
+    blocks = [
+        {"type": "thinking", "thinking": "plan"},
+        {"type": "text", "text": "hi"},
+        {"type": "tool_use", "name": "Bash", "input": {"command": "pwd"}},
+    ]
+    records = []
+    for n, block in enumerate(blocks):
+        record = json.loads(json.dumps(assistant))
+        record["uuid"] = f"a1-{n}"
+        record["message"]["content"] = [block]
+        record["message"]["usage"]["output_tokens"] = 1 if n < 2 else 5
+        records.append(record)
+    entries[index : index + 1] = records
+    session_file.write_text("".join(json.dumps(entry) + "\n" for entry in entries))
+
+
+@test("cost accounting counts a turn once across its content-block records")
+def test_turn_split_across_records_counts_once() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp) / "home"
+        home.mkdir()
+        session_file = write_fixture(home)
+        split_turn_into_block_records(session_file)
+        fork = session_file.with_name("forked-session.jsonl")
+        fork.write_text(session_file.read_text().replace('"a1-', '"fork-a1-'))
+        db_path = Path(tmp) / "usage.duckdb"
+        env = make_env(home, db_path)
+
+        assert_ok(run([str(SCRIPT_PATH), "reload"], env=env))
+        assert duckdb_query(
+            db_path,
+            "SELECT COUNT(*) FROM messages WHERE harness='claude_code' AND role='assistant';",
+        ) == ["6"]
+        usage = duckdb_query(
+            db_path,
+            "SELECT COUNT(*), SUM(input_tokens), SUM(output_tokens), "
+            "SUM(cost_usd) FROM usage_with_cost;",
+        )
+        assert usage == ["1,10,5,0.000105"], usage
+
+
+@test("update backfills message ids on a database that predates them")
+def test_update_backfills_message_ids() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp) / "home"
+        home.mkdir()
+        session_file = write_fixture(home)
+        split_turn_into_block_records(session_file)
+        db_path = Path(tmp) / "usage.duckdb"
+        env = make_env(home, db_path)
+
+        assert_ok(run([str(SCRIPT_PATH), "reload"], env=env))
+        subprocess.run(
+            ["duckdb", str(db_path), "-c",
+             "DROP VIEW IF EXISTS cost_summary; DROP VIEW IF EXISTS provider_cost_summary; "
+             "DROP VIEW IF EXISTS cache_efficiency_summary; DROP VIEW IF EXISTS provider_usage_with_cost; "
+             "DROP VIEW IF EXISTS usage_with_cost; ALTER TABLE messages DROP COLUMN message_id;"],
+            text=True, check=True, timeout=30,
+        )
+
+        assert_ok(run([str(SCRIPT_PATH), "update"], env=env))
+        usage = duckdb_query(
+            db_path, "SELECT COUNT(*), SUM(output_tokens) FROM usage_with_cost;"
+        )
+        assert usage == ["1,5"], usage
+
+
+def set_assistant_turns(session_file: Path, turns: list[tuple[str, dict[str, object]]]) -> None:
+    """Replace the fixture's assistant turn with one turn per (model, usage)."""
+    entries = [json.loads(line) for line in session_file.read_text().splitlines()]
+    index, assistant = next(
+        (i, e) for i, e in enumerate(entries) if e.get("type") == "assistant"
+    )
+    records = []
+    for n, (model, usage) in enumerate(turns):
+        record = json.loads(json.dumps(assistant))
+        record["uuid"] = f"a{n + 1}"
+        record["message"]["id"] = f"msg_turn_{n + 1}"
+        record["message"]["model"] = model
+        record["message"]["usage"] = usage
+        records.append(record)
+    entries[index : index + 1] = records
+    session_file.write_text("".join(json.dumps(entry) + "\n" for entry in entries))
+
+
+# 100K 5-minute writes at $5 and 200K 1-hour writes at $8 per MTok.
+OPUS_MIXED_TTL_USAGE = {
+    "input_tokens": 10,
+    "output_tokens": 5,
+    "cache_creation_input_tokens": 300_000,
+    "cache_read_input_tokens": 0,
+    "cache_creation": {
+        "ephemeral_5m_input_tokens": 100_000,
+        "ephemeral_1h_input_tokens": 200_000,
+    },
+    "speed": "standard",
+    "inference_geo": "global",
+}
+
+
+@test("1-hour cache writes are priced at the 1-hour rate")
+def test_cache_write_ttl_pricing() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp) / "home"
+        home.mkdir()
+        session_file = write_fixture(home)
+        set_assistant_turns(session_file, [("claude-opus-5-5", OPUS_MIXED_TTL_USAGE)])
+        db_path = Path(tmp) / "usage.duckdb"
+        env = make_env(home, db_path)
+
+        assert_ok(run([str(SCRIPT_PATH), "reload"], env=env))
+        usage = duckdb_query(
+            db_path,
+            "SELECT cache_write_tokens, cache_write_1h_tokens, cache_write_cost_usd, "
+            "cost_usd, cache_savings_usd FROM usage_with_cost;",
+        )
+        assert usage == ["300000,200000,2.1,2.10014,-0.9"], usage
+        provider = duckdb_query(
+            db_path,
+            "SELECT cache_write_cost_usd, cost_usd FROM provider_usage_with_cost;",
+        )
+        assert provider == ["2.1,2.10014"], provider
+
+
+@test("update adds 1-hour cache pricing to a database that predates it")
+def test_update_backfills_cache_write_ttl() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp) / "home"
+        home.mkdir()
+        session_file = write_fixture(home)
+        set_assistant_turns(session_file, [("claude-opus-5-5", OPUS_MIXED_TTL_USAGE)])
+        db_path = Path(tmp) / "usage.duckdb"
+        env = make_env(home, db_path)
+
+        assert_ok(run([str(SCRIPT_PATH), "reload"], env=env))
+        subprocess.run(
+            ["duckdb", str(db_path), "-c",
+             "DROP VIEW IF EXISTS cost_summary; DROP VIEW IF EXISTS provider_cost_summary; "
+             "DROP VIEW IF EXISTS cache_efficiency_summary; DROP VIEW IF EXISTS provider_usage_with_cost; "
+             "DROP VIEW IF EXISTS claude_cost_reconciliation; DROP VIEW IF EXISTS usage_with_cost; "
+             "DROP TABLE claude_cost_states; "
+             "ALTER TABLE messages DROP COLUMN cache_write_1h_tokens; "
+             "ALTER TABLE messages DROP COLUMN web_search_requests; "
+             "ALTER TABLE messages DROP COLUMN speed; "
+             "ALTER TABLE messages DROP COLUMN inference_geo; "
+             "DELETE FROM model_pricing WHERE model='claude-haiku-5-5'; "
+             "ALTER TABLE model_pricing DROP COLUMN cache_write_1h_rate; "
+             "ALTER TABLE model_pricing DROP COLUMN long_context_threshold; "
+             "ALTER TABLE model_pricing DROP COLUMN long_context_input_multiplier; "
+             "ALTER TABLE model_pricing DROP COLUMN long_context_output_multiplier; "
+             "ALTER TABLE model_pricing DROP COLUMN fast_mode_multiplier; "
+             "UPDATE model_pricing SET input_rate=99 WHERE model='claude-sonnet-4-5-20250929';"],
+            text=True, check=True, timeout=30,
+        )
+
+        assert_ok(run([str(SCRIPT_PATH), "update"], env=env))
+        rates = duckdb_query(
+            db_path,
+            "SELECT model, CAST(input_rate AS DOUBLE), CAST(cache_write_1h_rate AS DOUBLE), "
+            "long_context_threshold, CAST(fast_mode_multiplier AS DOUBLE) "
+            "FROM model_pricing WHERE model IN "
+            "('claude-opus-5-5', 'claude-sonnet-4-5-20250929', 'claude-haiku-5-5') "
+            "ORDER BY model;",
+        )
+        assert rates == [
+            "claude-haiku-5-5,0.1,0.2,100000,NULL",
+            "claude-opus-5-5,4.0,8.0,NULL,2.0",
+            "claude-sonnet-4-5-20250929,99.0,NULL,NULL,NULL",
+        ], rates
+        usage = duckdb_query(
+            db_path,
+            "SELECT cache_write_1h_tokens, speed, inference_geo, web_search_requests, cost_usd "
+            "FROM usage_with_cost;",
+        )
+        assert usage == ["200000,standard,global,0,2.10014"], usage
+        assert duckdb_query(
+            db_path, "SELECT COUNT(*) FROM claude_cost_reconciliation;"
+        ) == ["0"]
+
+
+@test("Haiku 5.5 prompts over 100K tokens pay the long-context rates")
+def test_haiku_long_context_pricing() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp) / "home"
+        home.mkdir()
+        session_file = write_fixture(home)
+        at_threshold = {
+            "input_tokens": 100_000,
+            "output_tokens": 1_000,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+        }
+        over_threshold = {
+            "input_tokens": 20,
+            "output_tokens": 1_000,
+            "cache_creation_input_tokens": 2_000,
+            "cache_read_input_tokens": 100_000,
+            "cache_creation": {
+                "ephemeral_5m_input_tokens": 0,
+                "ephemeral_1h_input_tokens": 2_000,
+            },
+        }
+        set_assistant_turns(
+            session_file,
+            [("claude-haiku-5-5", at_threshold), ("claude-haiku-5-5", over_threshold)],
+        )
+        db_path = Path(tmp) / "usage.duckdb"
+        env = make_env(home, db_path)
+
+        assert_ok(run([str(SCRIPT_PATH), "reload"], env=env))
+        usage = duckdb_query(
+            db_path,
+            "SELECT is_long_context, cache_write_cost_usd, cost_usd "
+            "FROM usage_with_cost ORDER BY usage_id;",
+        )
+        assert usage == ["false,0.0,0.0105", "true,0.002,0.00951"], usage
+        summary = duckdb_query(
+            db_path,
+            "SELECT long_context_rows, cost_usd FROM provider_cost_summary;",
+        )
+        assert summary == ["1,0.02"], summary
+
+
+@test("fast mode, data residency, and web search raise the turn's price")
+def test_fast_mode_residency_and_web_search_pricing() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp) / "home"
+        home.mkdir()
+        session_file = write_fixture(home)
+        standard = {
+            "input_tokens": 1_000,
+            "output_tokens": 1_000,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "server_tool_use": {"web_search_requests": 0, "web_fetch_requests": 0},
+            "speed": "standard",
+            "inference_geo": "global",
+        }
+        fast_us_search = {
+            **standard,
+            "server_tool_use": {"web_search_requests": 2, "web_fetch_requests": 3},
+            "speed": "fast",
+            "inference_geo": "us",
+        }
+        synthetic = {key: 0 for key in ("input_tokens", "output_tokens",
+                                        "cache_creation_input_tokens",
+                                        "cache_read_input_tokens")}
+        set_assistant_turns(
+            session_file,
+            [
+                ("claude-opus-5-5", standard),
+                ("claude-opus-5-5", fast_us_search),
+                ("<synthetic>", synthetic),
+            ],
+        )
+        db_path = Path(tmp) / "usage.duckdb"
+        env = make_env(home, db_path)
+
+        assert_ok(run([str(SCRIPT_PATH), "reload"], env=env))
+        # Standard: 1K input at $4 + 1K output at $20. Fast and US-resident:
+        # the same tokens at 2 x 1.1, plus two searches at $10 per 1,000.
+        usage = duckdb_query(
+            db_path,
+            "SELECT speed, inference_geo, web_search_requests, web_search_cost_usd, cost_usd "
+            "FROM usage_with_cost ORDER BY usage_id;",
+        )
+        assert usage == [
+            "standard,global,0,0.0,0.024",
+            "fast,us,2,0.02,0.0728",
+        ], usage
+        summary = duckdb_query(
+            db_path,
+            "SELECT pricing_status, usage_rows, web_search_cost_usd, cost_usd "
+            "FROM provider_cost_summary;",
+        )
+        assert summary == ["priced,2,0.02,0.1"], summary
+
+
+@test("cost reconciliation sets the harness's cost-state against the transcript")
+def test_cost_state_reconciliation() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp) / "home"
+        home.mkdir()
+        session_file = write_fixture(home)
+        entries = [json.loads(line) for line in session_file.read_text().splitlines()]
+        assistant = next(entry for entry in entries if entry.get("type") == "assistant")
+        assistant["message"]["id"] = "msg_before_snapshot"
+        later = json.loads(json.dumps(assistant))
+        later["uuid"] = "a-later"
+        later["message"]["id"] = "msg_after_snapshot"
+        later["timestamp"] = "2026-04-19T00:05:00Z"
+        cost_state = {
+            "type": "cost-state",
+            "sessionId": "s1",
+            "totalCostUSD": 0.000405,
+            "startTime": 1_776_556_800_000,  # 2026-04-19T00:00:00Z
+            "totalDuration": 60_000,
+            "modelUsage": {
+                "claude-sonnet-4-5-20250929": {
+                    "inputTokens": 110,
+                    "outputTokens": 5,
+                    "cacheReadInputTokens": 0,
+                    "cacheCreationInputTokens": 0,
+                    "cacheCreationEphemeral1hInputTokens": 0,
+                    "webSearchRequests": 0,
+                    "costUSD": 0.000405,
+                }
+            },
+        }
+        entries += [cost_state, later]
+        session_file.write_text("".join(json.dumps(entry) + "\n" for entry in entries))
+        db_path = Path(tmp) / "usage.duckdb"
+        env = make_env(home, db_path)
+
+        assert_ok(run([str(SCRIPT_PATH), "reload"], env=env))
+        assert duckdb_query(db_path, "SELECT COUNT(*) FROM usage_with_cost;") == ["2"]
+        # The turn after the snapshot is left out; the harness's extra 100
+        # input tokens ($0.0003 at $3/MTok) are what no transcript turn records.
+        reconciliation = duckdb_query(
+            db_path,
+            "SELECT model, snapshot_at, transcript_turns, harness_input_tokens, "
+            "transcript_input_tokens, harness_cost_usd, transcript_cost_usd, "
+            "untracked_cost_usd FROM claude_cost_reconciliation;",
+        )
+        assert reconciliation == [
+            "claude-sonnet-4-5-20250929,2026-04-19 00:01:00,1,110,10,0.000405,0.000105,0.0003"
+        ], reconciliation
+
+
 @test("pricing is current, unknown-safe, and editable")
 def test_model_pricing_semantics() -> None:
     with tempfile.TemporaryDirectory() as tmp:
@@ -1174,16 +1624,25 @@ def test_model_pricing_semantics() -> None:
         assert_ok(run([str(SCRIPT_PATH), "reload"], env=env))
         rates = duckdb_query(
             db_path,
-            "SELECT model, CAST(input_rate AS DOUBLE), CAST(output_rate AS DOUBLE) "
+            "SELECT model, CAST(input_rate AS DOUBLE), CAST(output_rate AS DOUBLE), "
+            "CAST(cache_read_rate AS DOUBLE), CAST(cache_write_1h_rate AS DOUBLE) "
             "FROM model_pricing WHERE model IN "
-            "('claude-fable-5', 'claude-opus-4-5-20251101', "
-            "'claude-haiku-4-5-20251001') "
+            "('claude-fable-5', 'claude-fable-5-1', 'claude-fable-5-2', "
+            "'claude-opus-4-5-20251101', 'claude-haiku-4-5-20251001', "
+            "'claude-opus-5', 'claude-opus-5-5', 'claude-sonnet-5-5', "
+            "'claude-haiku-5-5') "
             "ORDER BY model;",
         )
         assert rates == [
-            "claude-fable-5,10.0,50.0",
-            "claude-haiku-4-5-20251001,1.0,5.0",
-            "claude-opus-4-5-20251101,5.0,25.0",
+            "claude-fable-5,10.0,50.0,1.0,20.0",
+            "claude-fable-5-1,10.0,50.0,0.25,20.0",
+            "claude-fable-5-2,8.0,40.0,0.2,16.0",
+            "claude-haiku-4-5-20251001,1.0,5.0,0.1,2.0",
+            "claude-haiku-5-5,0.1,0.5,0.01,0.2",
+            "claude-opus-4-5-20251101,5.0,25.0,0.5,10.0",
+            "claude-opus-5,5.0,25.0,0.5,10.0",
+            "claude-opus-5-5,4.0,20.0,0.2,8.0",
+            "claude-sonnet-5-5,2.0,10.0,0.1,4.0",
         ], rates
 
         subprocess.run(
@@ -1687,8 +2146,18 @@ def main() -> None:
         test_update_detects_nanosecond_mtime_changes,
         test_special_character_paths_and_search,
         test_update_failure_is_atomic,
+        test_update_commits_each_harness,
+        test_reload_commits_each_harness,
+        test_codex_batches_match_single_pass,
         test_turn_level_cost_accounting,
+        test_turn_split_across_records_counts_once,
+        test_update_backfills_message_ids,
         test_model_pricing_semantics,
+        test_cache_write_ttl_pricing,
+        test_update_backfills_cache_write_ttl,
+        test_haiku_long_context_pricing,
+        test_fast_mode_residency_and_web_search_pricing,
+        test_cost_state_reconciliation,
         test_provider_cost_and_cache_semantics,
         test_codex_managed_worktree_attribution,
         test_calendar_views_use_local_timezone,

@@ -23,6 +23,7 @@ jobs:
           cache: npm
           cache-dependency-path: mcp/bun.lock
       - run: bun install --frozen-lockfile
+      - run: node scripts/shrinkwrap.mjs --check
       - run: bun run typecheck && bun test conformance && bun run build:package
       - run: bun run test:package
         env:
@@ -80,7 +81,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # PR feedback stays fast; main, tags and manual CI retain Windows.
+        # PR feedback stays fast; main and manual CI retain Windows.
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest","macos-latest","windows-latest"]') }}
         node: ['22', '24']
         include:

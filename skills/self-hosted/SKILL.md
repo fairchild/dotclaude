@@ -3,7 +3,7 @@ name: self-hosted
 description: Run a pull request's CI on this machine instead of GitHub-hosted runners. Use when the user says "do self hosted", "run self-hosted", "self-hosted CI on PR N" or "run CI locally for this PR". Only on the user's request; never because a PR looks red.
 metadata:
   status: experimental
-  experimental_reason: "Written 2026-11-08 for lede-design while hosted Actions billing is blocked; no run has gone through it yet."
+  experimental_reason: "The handoff from a repository's own CI instructions to the optional Gondolin runner needs an end-to-end evaluation."
 ---
 
 # Self-hosted CI
@@ -17,23 +17,20 @@ Hand the run to one background subagent, or one `run_in_background` Bash command
 it with the repo, the PR number, the head SHA and the method below. It reports the verdict, the run URL or record, and
 the time taken, in 100 words or fewer.
 
-One run on this machine at a time, and at most two heavy processes overall: check `sysctl -n vm.loadavg` and wait
-if another run or VM is up (`node ~/.claude/skills/gondolin-ci/lane/lib/slot.mjs who`).
+Run one job on this machine at a time and allow at most two heavy processes overall.
+Check host load (`sysctl -n vm.loadavg` on macOS) and wait if another run or VM is active.
 
-## Method, first that exists
+## Choose the first available method
 
-1. **The repo's own contract.** If the repo has `docs/self-hosted-ci.md`, follow it. A script it names, such as
-   `scripts/attest.sh`, wins over the steps by hand.
-2. **The gondolin lane**, for a repo with `.github/workflows/self-hosted-ci.yml` (or `pr-optin-run.yml`) on its
-   default branch:
-
-   ```sh
-   GONDOLIN_PRIORITY=normal GONDOLIN_CI_WORKFLOW=self-hosted-ci.yml \
-     bash ~/.claude/skills/gondolin-ci/scripts/gondolin-ci.sh run <PR> <suite> <sha>
-   ```
-
-   `bash ~/.claude/skills/gondolin-ci/scripts/gondolin-ci.sh check` says what setup is missing. The gondolin-ci skill
-   has the details; reading it is fine, since the user asked for this run.
+1. **The repo's own contract.** Follow the default branch's `docs/self-hosted-ci.md` when present.
+   Prefer the script it names over manual steps.
+2. **Gondolin.** If the default branch has `.github/workflows/self-hosted-ci.yml` or
+   `.github/workflows/pr-optin-run.yml`, follow the `gondolin-ci` skill by name. Stop and report
+   missing setup if the skill is unavailable. Read the PR and follow the skill's host load,
+   VM slot and repository checks. The lane accepts only private repos and same-repo PRs.
+   Set `GONDOLIN_CI_WORKFLOW` to the actual workflow filename for both `check` and `run`.
+   Use `GONDOLIN_PRIORITY=normal` and pass the PR number, suite and reviewed head SHA to
+   `run` in that order. If the head changes, stop and review the new commit before retrying.
 3. **Neither exists.** Say so and offer to add the repo's contract. Don't improvise a runner.
 
 ## Reporting

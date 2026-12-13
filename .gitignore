@@ -147,7 +147,6 @@ skills/personal-writing-style
 skills/orca-cli
 skills/orchestration
 skills/computer-use
-skills/macos-agent-pressure
 # Ecosystem skills are managed in the sync-dotagents block at the bottom of this file.
 
 # Local-only skills (kept off the public repo by choice)
@@ -167,10 +166,11 @@ backlog/doing
 # BEGIN sync-dotagents (generated from dotagents.toml — do not edit)
 skills/apple-hig-designer
 skills/apple-ui-designer
+skills/cloudflare
 skills/diagnose
+skills/durable-objects
 skills/find-skills
 skills/firecrawl
-skills/fun-brainstorming
 skills/grill-me
 skills/grill-with-docs
 skills/improve-codebase-architecture
@@ -181,6 +181,9 @@ skills/tdd
 skills/to-issues
 skills/to-prd
 skills/triage
+skills/workers-best-practices
+skills/workers-development
+skills/wrangler
 skills/zoom-out
 # END sync-dotagents
 
@@ -202,15 +205,14 @@ skills/steward
 # recreate the runtime-drift problem settings.json had.
 hooks/herdr-agent-state.sh
 
-# Machine-local: hardcodes /Applications/Foundation.app and is useless without
-# that app installed.
-agents/foundation.md
-
 # defensive: never track key material
 *.pem
 *.key
 
 # Written by the app into the runtime
 policy-limits.json.stamp.json
+/policy-limits.json.signature.json
+/remote-settings.json.synced-at
+/uploads/
 state/
 skills/synced/
