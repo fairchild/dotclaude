@@ -40,7 +40,7 @@ Project-level `.claude/` directories override global settings. See Claude Code d
 ├── agents/            # Specialized autonomous agents
 ├── hooks/             # Session lifecycle scripts
 ├── scripts/           # Runtime contract (bootstrap, sync, doctor) and catalog
-├── dotagents.toml     # Manifest of ecosystem skills linked from ~/.agents
+├── dotagents.toml     # Selects skills to share with ~/.agents in either direction
 ├── backlog/           # Markdown issue tracker (todo/doing/done) + ROADMAP.md
 ├── chronicle/         # Chronicle session memory
 ├── mods/              # Claude Code mods (usage-meter, compaction, whoami)
@@ -118,7 +118,7 @@ Claude loads these when the task matches the description.
 |---|---|---|
 | `arc-handoff` | Hand off an arc of work on its tracking issue, or pick up an arc another session left. | Generalised from a handoff skill in the user's other repositories; no eval yet. |
 | `claude-as` | Run Claude Code under a different account with claude-as profiles. | New in this form: the profile layering has run on one machine with two accounts; side-agent launches are tested headless only. |
-| `cloudflare-workers-deploy` | Set up Cloudflare Workers deployment for web applications with GitHub Actions CI/CD. | Deployment patterns are useful but not yet validated across enough project shapes and Cloudflare account setups. |
+| `cloudflare-workers-deploy` | Set up a new app's first Cloudflare Worker deployment. | The bootstrap workflow still needs validation across project types and Cloudflare accounts. |
 | `codex-cli` | Run Codex CLI for code review or implementation, select the current model, and capture the model and session that… | Consolidates existing Codex CLI recipes and replaces the codex-review command; command syntax is checked locally, but the consolidated workflow has no skill eval yet. |
 | `compaction-handoff` | Prepare a long-running session for compaction and pick the work up after it — write durable state before the cut, ask… | Generalised from a handoff practice in the user's other repositories, used across many cuts there; no eval in this repo. |
 | `consequential-check` | Install a GitHub Actions check that fails, and labels the pull request `consequential`, when its owner should be the… | Not yet installed on a repository. The rubric, the per-question lines, and the 0.1 escalation margin are starting values with no tuning data behind them, and the lines were set for a Claude model before Jev decided. |
@@ -134,6 +134,7 @@ Claude loads these when the task matches the description.
 | `retrospective` | Run a retrospective on a session, PR or milestone — find the mistakes that repeated, fix each at the strongest layer… | Replaces the session-scoring retro command; no eval yet. |
 | `review-pr` | Review a PR or branch with /review-pr, or run a standing review queue with /review-pr all. | Consolidates the old review-pr and code-review commands with practice from the user's other repositories; no eval yet. |
 | `runner-optin` | Run one reviewed commit of one pull request on this laptop while hosted runners are blocked. | No eval and no invocations yet; the machinery it drives has never run against a real pull request. |
+| `self-hosted` | Run a pull request's CI on this machine instead of GitHub-hosted runners. | The handoff from a repository's own CI instructions to the optional Gondolin runner needs an end-to-end evaluation. |
 | `skill-seeker` | Generate Claude Code skills from docs sites, GitHub repos, or local codebases using Skill Seekers. | Generated skill quality varies by source corpus and still requires explicit human review before installation. |
 | `vocal` | Speak text aloud (TTS) and transcribe speech (STT). | Voice workflows depend on local audio devices and optional ElevenLabs credentials, so reliability is environment-sensitive. |
 
@@ -316,7 +317,30 @@ A cached environment doesn't rerun its setup script, so sessions get what `main`
 
 ### Ecosystem skills
 
-Skill installation and symlinking is driven by [`dotagents.toml`](dotagents.toml) — a manifest declaring which ecosystem skills live in `~/.agents/skills/` and how they're linked into `~/.claude/skills/`. dotclaude authors the first-party skills, and [fairchild/dotfiles](https://github.com/fairchild/dotfiles) links every real skill directory in `~/.claude/skills/` into `~/.agents/skills/` so Codex and Pi see them too. dotfiles also pins third-party skills by ref in its [lock](https://github.com/fairchild/dotfiles/blob/master/agents/shared/third-party-skills.lock.json); those names stay out of `[ecosystem]`, and `[link-to-claude]` can still mirror them into `~/.claude/skills/`. [`scripts/sync-dotagents.py`](scripts/sync-dotagents.py) remains the reconciler: `audit` reports drift, `sync` reconciles, and `status` is a one-liner for hooks. A SessionStart hook runs `status` each session so drift surfaces without blocking.
+dotclaude works on its own. It owns the skills in this repository and
+selects shared skills for Claude in [`dotagents.toml`](dotagents.toml).
+The cloud bundle contains tracked files and needs no links from your machine.
+
+If you also use [dotfiles](https://github.com/fairchild/dotfiles), it links
+authored skills into `~/.agents/skills` for Codex and Pi and restores
+third-party skills from its [lock](https://github.com/fairchild/dotfiles/blob/master/agents/shared/third-party-skills.lock.json).
+For example, dotfiles pins Cloudflare's five skills. The first-release
+workflow `cloudflare-workers-deploy` lives here.
+
+Any provider can populate `~/.agents/skills`. After either installation
+order, run this from the runtime clone to link what's available without
+installing packages.
+
+```sh
+uv run --script ~/.claude/scripts/sync-dotagents.py sync --links-only
+uv run --script ~/.claude/scripts/dotclaude.py doctor
+```
+
+Entries in `[link-to-claude]` outside `[ecosystem]` are optional until a link
+or shared skill exists. A removed target leaves a broken link. Restore the
+target or remove the stale link to opt out. Sync preserves conflicting
+files and directories. See [development](docs/development.md#shared-skills)
+for the full audit and installation commands.
 
 ## Permissions Model
 

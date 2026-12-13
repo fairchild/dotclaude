@@ -1,165 +1,38 @@
-# GitHub Actions Workflows
+# First release with GitHub Actions
 
-## Preview Deployment (PRs)
+Choose the project's existing release mechanism first. For a new pipeline,
+start with PR checks and a manual release from a protected branch. Enable
+automatic publication only when requested.
 
-`.github/workflows/preview-deployment.yml`:
+## Pull requests
 
-```yaml
-name: Preview Deployment
+Run the locked install, tests, build and local smoke check with read-only
+repository permissions and no deploy credentials. Set the app's working
+directory explicitly. With Wrangler, a package script can run
+`wrangler deploy --dry-run --outdir dist-worker` after building assets.
+Verify the bundle contains the intended entry point and assets.
 
-on:
-  pull_request:
-    branches: [main]
+A hosted preview runs code supplied by the PR. If previews are needed, use
+an isolated target with disposable data. A trusted workflow should verify
+the source run, head SHA and artifact contents, then upload the prebuilt
+bundle using trusted config and tooling. Never check out or execute PR
+scripts with deployment credentials. Keep secrets and privileged service
+bindings out of the preview Worker itself. If the build cannot be separated
+from deployment, keep PR checks local until it can.
 
-jobs:
-  preview:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: write
-      deployments: write
+## Release
 
-    steps:
-      - uses: actions/checkout@v4
+- Restrict the deployment environment to trusted refs. Pin actions to
+  reviewed commit SHAs and grant only the permissions each job uses.
+- Bind the selected environment to its account, Worker, routes and storage.
+  Supply scoped credentials only to the deploy step through the project's
+  secret store. Serialize releases to the same target.
+- Record the source SHA and deployed version. Check a real route or trigger
+  against that version. A successful upload alone leaves runtime behavior
+  unverified.
+- For the first release, document how to disable the new route or trigger.
+  For later releases, record the last known good version and check that it
+  can still read current data before rolling back.
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          cache: "npm"
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build
-        run: npm run build
-
-      - name: Deploy to Cloudflare Workers (Preview)
-        uses: cloudflare/wrangler-action@v3
-        id: deploy
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: deploy --env preview
-
-      - name: Comment on PR
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const deploymentUrl = '${{ steps.deploy.outputs.deployment-url }}';
-            const body = `## Preview Deployment\n\nPreview ready at: ${deploymentUrl}`;
-
-            const { data: comments } = await github.rest.issues.listComments({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number
-            });
-
-            const botComment = comments.find(c =>
-              c.user.type === 'Bot' && c.body.includes('Preview Deployment')
-            );
-
-            if (botComment) {
-              await github.rest.issues.updateComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                comment_id: botComment.id,
-                body
-              });
-            } else {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: context.issue.number,
-                body
-              });
-            }
-```
-
-## Production Deployment (Push to Main)
-
-`.github/workflows/production-deployment.yml`:
-
-```yaml
-name: Production Deployment
-
-on:
-  push:
-    branches: [main]
-
-concurrency:
-  group: production
-  cancel-in-progress: false
-
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      deployments: write
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          cache: "npm"
-
-      - name: Install dependencies
-        run: npm ci
-
-      # Add if running Playwright tests
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
-
-      - name: Run tests
-        run: npm test
-        env:
-          CI: true
-
-      - name: Build
-        run: npm run build
-
-      - name: Deploy to Cloudflare Workers (Production)
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: deploy --env production
-
-      - name: Create deployment tag
-        run: |
-          TAG="production-$(date +%Y%m%d-%H%M%S)"
-          git tag $TAG
-          git push origin $TAG
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-```
-
-## Manual Production (Optional)
-
-For manual deploys instead of auto-deploy on push:
-
-```yaml
-on:
-  workflow_dispatch:
-    inputs:
-      reason:
-        description: 'Reason for deployment'
-        required: false
-```
-
-## Required GitHub Secrets
-
-Set in repository Settings → Secrets and variables → Actions:
-
-- `CLOUDFLARE_API_TOKEN` - Create at dash.cloudflare.com/profile/api-tokens with "Edit Cloudflare Workers" template
-- `CLOUDFLARE_ACCOUNT_ID` - Found in Cloudflare dashboard URL or `wrangler whoami`
-
-Set via CLI:
-```bash
-gh secret set CLOUDFLARE_API_TOKEN
-gh secret set CLOUDFLARE_ACCOUNT_ID --body "your-account-id"
-```
+See [GitHub's secure use guidance](https://docs.github.com/en/actions/reference/security/secure-use)
+and [Wrangler environments](https://developers.cloudflare.com/workers/wrangler/environments/).

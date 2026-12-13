@@ -166,7 +166,9 @@ backlog/doing
 # BEGIN sync-dotagents (generated from dotagents.toml — do not edit)
 skills/apple-hig-designer
 skills/apple-ui-designer
+skills/cloudflare
 skills/diagnose
+skills/durable-objects
 skills/find-skills
 skills/firecrawl
 skills/grill-me
@@ -179,6 +181,9 @@ skills/tdd
 skills/to-issues
 skills/to-prd
 skills/triage
+skills/workers-best-practices
+skills/workers-development
+skills/wrangler
 skills/zoom-out
 # END sync-dotagents
 
@@ -206,5 +211,8 @@ hooks/herdr-agent-state.sh
 
 # Written by the app into the runtime
 policy-limits.json.stamp.json
+/policy-limits.json.signature.json
+/remote-settings.json.synced-at
+/uploads/
 state/
 skills/synced/

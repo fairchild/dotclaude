@@ -12,10 +12,11 @@ import json
 import os
 import shutil
 import subprocess
-import tomllib
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+
+from skill_links import Manifest
 
 
 @dataclass(frozen=True)
@@ -177,48 +178,27 @@ def validate_json(path: Path) -> bool:
         return False
 
 
-def _skill_gitignored(paths: Paths, name: str) -> bool:
-    try:
-        return (
-            subprocess.run(
-                ["git", "-C", str(paths.runtime), "check-ignore", "-q", f"skills/{name}"],
-                capture_output=True,
-            ).returncode
-            == 0
-        )
-    except OSError:
-        return False
-
-
 def check_skill_links(paths: Paths) -> tuple[int, int]:
-    manifest_path = paths.runtime / "dotagents.toml"
     try:
-        manifest = tomllib.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError):
+        manifest = Manifest.load(paths.runtime / "dotagents.toml")
+    except (OSError, ValueError) as error:
+        print(f"Cannot read dotagents.toml: {error}")
         return 0, 1
 
-    agents_skills = Path.home() / ".agents" / "skills"
-    checks: list[tuple[Path, Path]] = []
-    for name, enabled in manifest.get("link-to-claude", {}).items():
-        if enabled is True:
-            checks.append((paths.runtime / "skills" / name, agents_skills / name))
-    for name, enabled in manifest.get("share-to-agents", {}).items():
-        if enabled is not True:
+    total = failed = 0
+    unavailable = []
+    for item in manifest.links(paths.runtime / "skills", Path.home() / ".agents" / "skills"):
+        state = item.state
+        if state == "unavailable":
+            unavailable.append(item.link.name)
             continue
-        source = paths.runtime / "skills" / name
-        if not source.exists() and _skill_gitignored(paths, name):
-            # Private skill: content is machine-local (the tracked .gitignore
-            # is the proof of intent); the share materializes where it exists.
-            continue
-        checks.append((agents_skills / name, source))
-
-    failed = 0
-    for link, target in checks:
-        if not link.is_symlink() or link.resolve(strict=False) != target.resolve(
-            strict=False
-        ):
+        total += 1
+        if state != "ok":
+            print(f"Skill {item.link.name}: {state}")
             failed += 1
-    return len(checks), failed
+    if unavailable:
+        print(f"Optional skills unavailable: {', '.join(unavailable)}")
+    return total, failed
 
 
 def cmd_doctor(paths: Paths) -> int:

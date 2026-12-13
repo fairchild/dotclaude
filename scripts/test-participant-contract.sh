@@ -55,7 +55,8 @@ find "$fixture_home/.local/share/dotclaude/migration-backups" -name local.txt \
 [[ -d "$runtime/.git" && ! -L "$runtime" ]]
 [[ "$(git -C "$runtime" branch --show-current)" == main ]]
 
-mkdir -p "$runtime/sessions"
+mkdir -p "$runtime/sessions" "$runtime/uploads"
+touch "$runtime/uploads/private.txt" "$runtime/policy-limits.json.signature.json" "$runtime/remote-settings.json.synced-at"
 printf '{"private": "not printed"}\n' > "$runtime/sessions/current.json"
 printf 'LOCAL_ONLY=not-printed\n' > "$runtime/.env"
 mkdir -p \
@@ -71,38 +72,39 @@ printf '{"local": true}\n' > "$runtime/settings.local.json"
 printf '{"backup": true}\n' > "$runtime/settings.json.bak"
 printf '{"backup": true}\n' > "$runtime/settings.json.workspaces-backup-2026-01-01T00-00-00Z"
 
-HOME="$fixture_home" "${PYTHON[@]}" - "$runtime" <<'PY'
-import os, pathlib, tomllib, sys
-runtime = pathlib.Path(sys.argv[1])
-agents = pathlib.Path.home() / ".agents" / "skills"
-manifest = tomllib.loads((runtime / "dotagents.toml").read_text())
-agents.mkdir(parents=True, exist_ok=True)
-for name, enabled in manifest.get("link-to-claude", {}).items():
-    if enabled is not True:
-        continue
-    target = agents / name
-    target.mkdir(parents=True, exist_ok=True)
-    link = runtime / "skills" / name
-    link.parent.mkdir(parents=True, exist_ok=True)
-    link.symlink_to(target)
-for name, enabled in manifest.get("share-to-agents", {}).items():
-    if enabled is not True:
-        continue
-    target = runtime / "skills" / name
-    if not target.exists():
-        # A shared skill may be deliberately private: content gitignored,
-        # machine-local, materializing only where it exists (e.g.
-        # personal-writing-style). The tracked .gitignore is the proof of
-        # intent; anything else missing is still a contract violation.
-        import subprocess
-        gitignored = subprocess.run(
-            ["git", "-C", str(runtime), "check-ignore", "-q", f"skills/{name}"]
-        ).returncode == 0
-        assert gitignored, f"tracked skill missing: {name}"
-        continue
-    link = agents / name
-    link.symlink_to(target)
-PY
+# A fresh checkout with the real manifest works before any provider exists.
+run_cli doctor > "$tmp/standalone.log"
+grep -q 'Optional skills unavailable: .*wrangler' "$tmp/standalone.log"
+run_links() {
+	HOME="$fixture_home" "${PYTHON[@]}" "$runtime/scripts/sync-dotagents.py" "$@"
+}
+run_links audit --strict --links-only > "$tmp/standalone-links.log"
+run_links status --links-only | grep 'dotagents ✓'
+# The default manifest also passes the full session check without a provider.
+run_links audit --strict > "$tmp/standalone-full.log"
+run_links status | grep 'dotagents ✓'
+[[ ! -e "$fixture_home/.agents" ]]
+
+# Without Git, an ignored source cannot be verified as private. Report the
+# missing target normally, even when a session hook has a minimal PATH.
+interpreter="$("${PYTHON[@]}" -c 'import sys; print(sys.executable)')"
+HOME="$fixture_home" PATH="$tmp/no-tools" "$interpreter" \
+	"$runtime/scripts/sync-dotagents.py" audit --links-only > "$tmp/no-git.log"
+grep -q 'personal-writing-style | missing target' "$tmp/no-git.log"
+
+# Installing the provider later requires a link. No ecosystem installs here.
+shared="$fixture_home/.agents/skills"
+mkdir -p "$shared/wrangler"
+printf 'fixture\n' > "$shared/wrangler/SKILL.md"
+if run_cli doctor > "$tmp/unlinked.log"; then
+	echo "FAIL: doctor accepted an unlinked shared skill" >&2
+	exit 1
+fi
+grep -q 'Skill wrangler: missing' "$tmp/unlinked.log"
+run_links sync --links-only
+[[ "$runtime/skills/wrangler/SKILL.md" -ef "$shared/wrangler/SKILL.md" ]]
+run_links sync --links-only | grep '0 linked'
+run_cli doctor >/dev/null
 
 mkdir -p "$fixture_home/.agents/skills/orca-cli" "$fixture_home/.agents/skills/orchestration"
 ln -s "$fixture_home/.agents/skills/orca-cli" "$runtime/skills/orca-cli"
@@ -155,5 +157,86 @@ if HOME="$fixture_home" DOTCLAUDE_SOURCE_REPO="$seed" DOTCLAUDE_RUNTIME="$worktr
 fi
 grep -q 'refusing to move a registered Git worktree' "$tmp/worktree.log"
 [[ -f "$worktree_runtime/.git" ]]
+
+# Provider first. A small independent manifest lets strict audit exercise
+# real required and optional entries without installing any external CLI.
+fixture_home="$tmp/provider-first"
+runtime="$fixture_home/.claude"
+shared="$fixture_home/.agents/skills"
+mkdir -p "$shared/wrangler" "$shared/required"
+printf 'shared\n' > "$shared/wrangler/SKILL.md"
+printf 'required\n' > "$shared/required/SKILL.md"
+cat > "$seed/dotagents.toml" <<'TOML'
+[ecosystem]
+required = "example/skills"
+[link-to-claude]
+wrangler = true
+cloudflare = true
+required = true
+[share-to-agents]
+dotclaude-config = true
+TOML
+"${PYTHON[@]}" "$seed/scripts/sync-dotagents.py" gitignore
+git -C "$seed" add dotagents.toml .gitignore
+git -C "$seed" commit -qm 'fixture: exercise link states'
+git -C "$seed" push -q origin main
+run_cli bootstrap
+run_links sync --links-only
+run_cli doctor
+run_links audit --strict > "$tmp/audit.log"
+grep -q 'cloudflare | unavailable' "$tmp/audit.log"
+run_links status | grep '✓ 4/4 (1 optional unavailable)'
+[[ "$shared/dotclaude-config/SKILL.md" -ef "$runtime/skills/dotclaude-config/SKILL.md" ]]
+
+expect_drift() {
+	local state="$1"
+	if run_cli doctor > "$tmp/doctor.log" || run_links audit --strict > "$tmp/audit.log"; then
+		echo "FAIL: expected doctor and audit to reject $state" >&2
+		exit 1
+	fi
+	grep -Fq "$state" "$tmp/doctor.log"
+	grep -Fq "$state" "$tmp/audit.log"
+	run_links status | grep 'dotagents !'
+	if run_links audit --links-only --strict >/dev/null; then exit 1; fi
+}
+
+link="$runtime/skills/wrangler"
+mv "$shared/wrangler" "$tmp/removed"
+expect_drift dangling
+if run_links sync --links-only; then exit 1; fi
+[[ -L "$link" ]]
+mv "$tmp/removed" "$shared/wrangler"
+mv "$shared/wrangler/SKILL.md" "$tmp/skill"
+expect_drift 'invalid target'
+mv "$tmp/skill" "$shared/wrangler/SKILL.md"
+rm "$link"
+ln -s "$shared/required" "$link"
+expect_drift wrong
+mv "$shared/wrangler" "$tmp/removed"
+ln -s "$link" "$shared/wrangler"
+expect_drift cycle
+if run_links sync --links-only; then exit 1; fi
+[[ "$link/SKILL.md" -ef "$shared/required/SKILL.md" ]]
+rm "$shared/wrangler"
+mv "$tmp/removed" "$shared/wrangler"
+run_links sync --links-only
+[[ "$link/SKILL.md" -ef "$shared/wrangler/SKILL.md" ]]
+rm "$link"
+mkdir "$link"
+printf 'keep\n' > "$link/local"
+expect_drift conflict
+if run_links sync --links-only; then exit 1; fi
+grep -q keep "$link/local"
+mv "$link" "$tmp/preserved"
+ln -s "$shared/./wrangler" "$link"
+run_cli doctor >/dev/null
+run_links audit --strict >/dev/null
+run_links sync --links-only
+[[ "$(readlink "$link")" == "$shared/./wrangler" ]]
+
+rm "$runtime/skills/required"
+mv "$shared/required" "$tmp/required"
+expect_drift 'missing target'
+if run_links sync --links-only; then exit 1; fi
 
 printf 'OK: dotclaude participant contract passed\n'
