@@ -36,7 +36,7 @@ repo's existing file name (`.mise.toml` or `mise.toml`).
 - List every platform developers and CI run on: a runner missing from the lockfile fails a locked install.
 - Run `mise lock` after any `[tools]` change. `mise lock --check` is offline and fast, so CI runs it.
 - Automation sets `MISE_LOCKED=1` for the whole job. `--locked` on one step misses the lazy tools `mise run` installs
-  later, and those rewrite the lockfile.
+  later, and those rewrite the lockfile, as does any unlocked `mise install <tool>`.
 - Prefer core, aqua and github backends (checksums, provenance). `npm:` and `pypi:` lock the version and dependency
   graph but no checksum; `mise lock --check` prints what each entry verified, so read it after a relock. Disabling
   `asdf` and `vfox` stops a fallback to plugins that run arbitrary code; re-enable `vfox` only for a tool that ships

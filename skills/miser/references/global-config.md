@@ -18,6 +18,9 @@ dotfiles/home/.config/mise/
 - All global config files share one lockfile, `~/.config/mise/mise.lock`. mise rewrites it, so it is a generated copy:
   replace it while it still matches what the installer last placed (record a hash), and back it up first when
   something else changed it.
+- `mise install <tool>` re-resolves and rewrites the whole global lockfile, even for a tool already locked; conda
+  dependencies of other tools (ffmpeg's) move to their newest builds. A bare `mise install` leaves it as placed.
+  Installers pass `--locked` on every install step, so the lockfile reads back byte-identical to the committed one.
 - Generate the committed lock against the repo, not the machine:
   `MISE_CONFIG_DIR=<repo>/home/.config/mise mise lock --global`, run from an empty directory so no project config
   (the dotfiles repo's own `.mise.toml` included) joins the resolution. `--check` is the offline CI form.
