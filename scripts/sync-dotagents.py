@@ -60,6 +60,7 @@ import argparse
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from skill_links import Manifest
 
@@ -183,8 +184,18 @@ def sync(manifest: Manifest, *, links_only: bool) -> int:
             continue
         item.link.parent.mkdir(parents=True, exist_ok=True)
         if state == "wrong":
-            item.link.unlink()
-        item.link.symlink_to(item.expected)
+            # Prepare on the same filesystem so a failed repair leaves the
+            # original link intact. The relative path is for its final home.
+            with TemporaryDirectory(dir=item.link.parent) as staging:
+                replacement = Path(staging) / item.link.name
+                replacement.symlink_to(item.expected)
+                if item.state != "wrong":
+                    print(f"Link changed while syncing {tilde(item.link)}, retry sync")
+                    issues += 1
+                    continue
+                replacement.replace(item.link)
+        else:
+            item.link.symlink_to(item.expected)
         print(f"Linked {tilde(item.link)} → {item.expected}")
         created += 1
 
