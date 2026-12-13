@@ -211,5 +211,8 @@ hooks/herdr-agent-state.sh
 
 # Written by the app into the runtime
 policy-limits.json.stamp.json
+/policy-limits.json.signature.json
+/remote-settings.json.synced-at
+/uploads/
 state/
 skills/synced/
