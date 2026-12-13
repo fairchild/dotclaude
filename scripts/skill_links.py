@@ -37,9 +37,23 @@ class SkillLink:
             return "invalid target"
         if not linked:
             return "missing"
-        if os.readlink(self.link) not in (self.expected, str(self.target)):
+        if not self.link.exists() or not self.link.samefile(self.target):
             return "wrong"
         return "ok"
+
+
+def private_source(source: Path) -> bool:
+    """Only excuse a missing outbound source when Git confirms it is ignored."""
+    if source.exists():
+        return False
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(source.parent.parent), "check-ignore", "-q", f"skills/{source.name}"],
+            capture_output=True,
+        )
+    except OSError:
+        return False
+    return result.returncode == 0
 
 
 @dataclass
@@ -69,12 +83,5 @@ class Manifest:
         ]
         for name in self.share_to_agents:
             source = claude / name
-            # Private skills only materialize on machines that have them.
-            private = not source.exists() and (
-                subprocess.run(
-                    ["git", "-C", str(claude.parent), "check-ignore", "-q", f"skills/{name}"],
-                    capture_output=True,
-                ).returncode == 0
-            )
-            links.append(SkillLink(agents / name, source, optional=private))
+            links.append(SkillLink(agents / name, source, optional=private_source(source)))
         return links

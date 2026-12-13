@@ -81,6 +81,13 @@ run_links audit --strict --links-only > "$tmp/standalone-links.log"
 run_links status --links-only | grep 'dotagents ✓'
 [[ ! -e "$fixture_home/.agents" ]]
 
+# Without Git, an ignored source cannot be verified as private. Report the
+# missing target normally, even when a session hook has a minimal PATH.
+interpreter="$("${PYTHON[@]}" -c 'import sys; print(sys.executable)')"
+HOME="$fixture_home" PATH="$tmp/no-tools" "$interpreter" \
+	"$runtime/scripts/sync-dotagents.py" audit --links-only > "$tmp/no-git.log"
+grep -q 'personal-writing-style | missing target' "$tmp/no-git.log"
+
 # Installing the provider later requires a link. No ecosystem installs here.
 shared="$fixture_home/.agents/skills"
 mkdir -p "$shared/wrangler"
@@ -217,9 +224,11 @@ expect_drift conflict
 if run_links sync --links-only; then exit 1; fi
 grep -q keep "$link/local"
 mv "$link" "$tmp/preserved"
-ln -s "$shared/wrangler" "$link"
+ln -s "$shared/./wrangler" "$link"
 run_cli doctor >/dev/null
 run_links audit --strict >/dev/null
+run_links sync --links-only
+[[ "$(readlink "$link")" == "$shared/./wrangler" ]]
 
 rm "$runtime/skills/required"
 mv "$shared/required" "$tmp/required"
