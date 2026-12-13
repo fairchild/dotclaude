@@ -1,8 +1,24 @@
+# Follows skills/miser: requested versions here, exact versions in mise.lock.
+# The config job installs this lock. Keep Bun at the Worker jobs' exact pin.
+# Package CI tests Node 22 and 24. Gondolin uses Node 24 and the analyze job
+# keeps its own older uv 0.11.14 pin.
+min_version = { soft = "2026.12.1" }
+
+[settings]
+lockfile = true
+task.run_auto_install = false
+lockfile_platforms = ["macos-arm64", "macos-x64", "linux-x64", "linux-arm64"]
+minimum_release_age = "7d"
+disable_backends = ["asdf", "vfox"]
+locked_require_checksum = true
+github.gh_cli_tokens = true
+github.use_git_credentials = true
+
 [tools]
-node = "lts"
+node = "22"
 python = "3.13"
-bun = "latest"
-uv = "latest"
+bun = "1.4.0"
+uv = "0.13"
 
 [task_config]
 includes = ["scripts"]

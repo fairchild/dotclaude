@@ -89,7 +89,7 @@ read_the_workflow() {
   fi
   suites=$(printf '%s\n' "$definition" | grep -oE "',[a-zA-Z0-9_-]+,'" | tr -d "'," || true)
   [ -n "$suite" ] || suite=$(printf '%s\n' "$suites" | sed -n 1p)
-  if ! printf '%s\n' "$suites" | grep -qxF -- "$suite"; then
+  if ! printf '%s\n' "$suites" | grep -xF -- "$suite" > /dev/null; then
     say_err "no suite '${suite}' in ${workflow}; it has: $(printf '%s' "$suites" | paste -sd' ' -)"
     exit 2
   fi
@@ -197,7 +197,7 @@ refuse_to_race_an_earlier_dispatch() {
       say "${red}cannot read run ${id}, so cannot tell whether it waits for pr-${pr}${off}"
       exit 1
     fi
-    if printf '%s\n' "$labels" | grep -qx "pr-${pr}"; then
+    if printf '%s\n' "$labels" | grep -xF "pr-${pr}" > /dev/null; then
       say "${red}run ${id} already has a job waiting for pr-${pr}; cancel it first: gh run cancel ${id} --repo ${repo}${off}"
       exit 1
     fi
@@ -379,7 +379,7 @@ the_run_our_runner_took() {
   for _ in $(seq 1 "$2"); do
     for id in $(gh run list --repo "$repo" --workflow "$workflow" --event workflow_dispatch \
       --created ">=$1" --json databaseId --jq '.[].databaseId' 2> /dev/null); do
-      if gh api "repos/${repo}/actions/runs/${id}/jobs" --jq '.jobs[].runner_name // empty' 2> /dev/null | grep -qxF "$name"; then
+      if gh api "repos/${repo}/actions/runs/${id}/jobs" --jq '.jobs[].runner_name // empty' 2> /dev/null | grep -xF -- "$name" > /dev/null; then
         echo "$id"
         return 0
       fi
