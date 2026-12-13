@@ -40,7 +40,7 @@ Project-level `.claude/` directories override global settings. See Claude Code d
 ├── agents/            # Specialized autonomous agents
 ├── hooks/             # Session lifecycle scripts
 ├── scripts/           # Runtime contract (bootstrap, sync, doctor) and catalog
-├── dotagents.toml     # Manifest of ecosystem skills linked from ~/.agents
+├── dotagents.toml     # Selects skills to share with ~/.agents in either direction
 ├── backlog/           # Markdown issue tracker (todo/doing/done) + ROADMAP.md
 ├── chronicle/         # Chronicle session memory
 ├── mods/              # Claude Code mods (usage-meter, compaction, whoami)
