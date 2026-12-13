@@ -55,7 +55,7 @@ def frontmatter(path: Path) -> dict:
 
 def summarize(description: str) -> str:
     flat = " ".join(description.split())
-    first = re.split(r"(?<=[.!?])\s", flat, 1)[0]
+    first = re.split(r"(?<=[.!?])\s", flat, maxsplit=1)[0]
     if len(first) <= SUMMARY_LIMIT:
         return first
     cut = first[:SUMMARY_LIMIT].rsplit(" ", 1)[0]
