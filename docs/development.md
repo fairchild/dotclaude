@@ -35,9 +35,9 @@ The runtime manifest controls both directions.
 | `[link-to-claude]` | Link a selected skill from `~/.agents/skills` into Claude. For external skills, both paths absent means unavailable. |
 | `[share-to-agents]` | Link a local skill out to the shared directory. Private, ignored sources can be absent when there is no link. |
 
-Use `uv run --script ~/.claude/scripts/sync-dotagents.py audit --strict`
-for a detailed report. Like the session hook's `status`, this also counts
-missing ecosystem installs, even if you only chose to sync links.
+Use `uv run --script ~/.claude/scripts/sync-dotagents.py audit --links-only --strict`
+for a detailed link report or `status --links-only` for a summary. Without
+`--links-only`, both commands also count missing ecosystem installs.
 `doctor` checks links independently of those extra installs. A target
 needs a `SKILL.md`. Sync fixes missing or misdirected links when the target
 is valid. Inspect conflicting local files or directories before moving them.

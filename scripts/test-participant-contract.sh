@@ -74,11 +74,12 @@ printf '{"backup": true}\n' > "$runtime/settings.json.workspaces-backup-2026-01-
 # A fresh checkout with the real manifest works before any provider exists.
 run_cli doctor > "$tmp/standalone.log"
 grep -q 'Optional skills unavailable: .*wrangler' "$tmp/standalone.log"
-[[ ! -e "$fixture_home/.agents" ]]
-
 run_links() {
 	HOME="$fixture_home" "${PYTHON[@]}" "$runtime/scripts/sync-dotagents.py" "$@"
 }
+run_links audit --strict --links-only > "$tmp/standalone-links.log"
+run_links status --links-only | grep 'dotagents ✓'
+[[ ! -e "$fixture_home/.agents" ]]
 
 # Installing the provider later requires a link. No ecosystem installs here.
 shared="$fixture_home/.agents/skills"
@@ -185,6 +186,7 @@ expect_drift() {
 	grep -Fq "$state" "$tmp/doctor.log"
 	grep -Fq "$state" "$tmp/audit.log"
 	run_links status | grep 'dotagents !'
+	if run_links audit --links-only --strict >/dev/null; then exit 1; fi
 }
 
 link="$runtime/skills/wrangler"

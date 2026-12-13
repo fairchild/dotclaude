@@ -46,7 +46,9 @@ Commands:
     sync                 Install missing ecosystem skills via the CLI,
                          create missing symlinks in both directions,
                          and refresh the .gitignore block.
-    sync --links-only    Reconcile links without running the skills CLI.
+    --links-only         Limit audit, status or sync to links. Skip package
+                         checks and installs. Linked ecosystem targets
+                         remain required.
     gitignore            Write the auto-managed .gitignore block from
                          [link-to-claude]. Called automatically by sync.
     status               One-line health summary for status bars / hooks.
@@ -98,18 +100,19 @@ def installed(name: str) -> bool:
     return (AGENTS_SKILLS / name / "SKILL.md").is_file()
 
 
-def audit(manifest: Manifest) -> int:
+def audit(manifest: Manifest, *, links_only: bool) -> int:
     """Report missing installs, link drift and unmanaged skills."""
     ok = issues = unavailable = 0
     print("# Dotagents Audit\n")
-    print("## Ecosystem Skills\n")
-    print("| Skill | Source | Installed |")
-    print("|-------|--------|-----------|")
-    for name, source in manifest.ecosystem.items():
-        present = installed(name)
-        ok += present
-        issues += not present
-        print(f"| {name} | {source} | {'yes' if present else '**NO**'} |")
+    if not links_only:
+        print("## Ecosystem Skills\n")
+        print("| Skill | Source | Installed |")
+        print("|-------|--------|-----------|")
+        for name, source in manifest.ecosystem.items():
+            present = installed(name)
+            ok += present
+            issues += not present
+            print(f"| {name} | {source} | {'yes' if present else '**NO**'} |")
 
     print("\n## Skill links\n")
     print("| Link | Status | Expected target |")
@@ -124,10 +127,14 @@ def audit(manifest: Manifest) -> int:
             issues += 1
         print(f"| {tilde(item.link)} | {state} | {tilde(item.target)} |")
 
-    # Anything in ~/.agents/skills/ the manifest doesn't know about?
-    # These don't count toward the issue tally (the user may have
-    # deliberately installed something outside the manifest), but they
-    # surface so drift is at least visible.
+    if not links_only:
+        report_unmanaged(manifest)
+    print(f"\n## Summary\n\n- OK: {ok}\n- Optional unavailable: {unavailable}\n- Issues: {issues}")
+    return issues
+
+
+def report_unmanaged(manifest: Manifest) -> None:
+    """Other tools may install skills outside the manifest."""
     print("\n## Unmanaged Skills in ~/.agents/skills/\n")
     if AGENTS_SKILLS.exists():
         managed = set(manifest.ecosystem) | set(manifest.link_to_claude) | set(manifest.share_to_agents)
@@ -140,9 +147,6 @@ def audit(manifest: Manifest) -> int:
             print("None — all skills are tracked in manifest.")
     else:
         print("~/.agents/skills/ not found")
-
-    print(f"\n## Summary\n\n- OK: {ok}\n- Optional unavailable: {unavailable}\n- Issues: {issues}")
-    return issues
 
 
 def sync(manifest: Manifest, *, links_only: bool) -> int:
@@ -230,12 +234,15 @@ def gitignore(manifest: Manifest) -> None:
     print(f"gitignore: {action} block in {tilde(GITIGNORE)} ({len(entries)} entries)")
 
 
-def status(manifest: Manifest) -> None:
+def status(manifest: Manifest, *, links_only: bool) -> None:
     """Keep the session hook quiet about absent optional skills."""
     states = [item.state for item in manifest.links(CLAUDE_SKILLS, AGENTS_SKILLS)]
     unavailable = states.count("unavailable")
-    healthy = sum(installed(name) for name in manifest.ecosystem) + states.count("ok")
-    total = len(manifest.ecosystem) + len(states) - unavailable
+    healthy = states.count("ok")
+    total = len(states) - unavailable
+    if not links_only:
+        healthy += sum(installed(name) for name in manifest.ecosystem)
+        total += len(manifest.ecosystem)
     issues = total - healthy
     icon = "!" if issues else "✓"
     tail = f" {issues} issue{'s' if issues != 1 else ''}" if issues else ""
@@ -245,24 +252,21 @@ def status(manifest: Manifest) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Reconcile dotagents.toml with the local skill directories.")
     parser.add_argument("--strict", action="store_true", help="Fail on audit issues")
-    commands = parser.add_subparsers(dest="command")
-    commands.add_parser("audit", help="Report drift").add_argument(
-        "--strict", action="store_true", default=argparse.SUPPRESS
-    )
-    commands.add_parser("sync", help="Install skills and reconcile links").add_argument(
-        "--links-only", action="store_true", help="Skip ecosystem installs"
-    )
-    commands.add_parser("gitignore", help="Refresh the generated block")
-    commands.add_parser("status", help="Show one-line health")
+    parser.add_argument("--links-only", action="store_true", help="Skip ecosystem checks and installs")
+    parser.add_argument("command", choices=("audit", "sync", "gitignore", "status"), nargs="?", default="audit")
     args = parser.parse_args()
+    if args.strict and args.command != "audit":
+        parser.error("--strict requires audit")
+    if args.links_only and args.command == "gitignore":
+        parser.error("--links-only applies to audit, status or sync")
     try:
         manifest = Manifest.load(MANIFEST)
     except (OSError, ValueError) as error:
         sys.exit(str(error))
 
     match args.command:
-        case "audit" | None:
-            issues = audit(manifest)
+        case "audit":
+            issues = audit(manifest, links_only=args.links_only)
             if issues and args.strict:
                 sys.exit(1)
         case "sync":
@@ -270,4 +274,4 @@ if __name__ == "__main__":
         case "gitignore":
             gitignore(manifest)
         case "status":
-            status(manifest)
+            status(manifest, links_only=args.links_only)
