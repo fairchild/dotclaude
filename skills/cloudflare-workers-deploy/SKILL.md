@@ -1,140 +1,62 @@
 ---
 name: cloudflare-workers-deploy
-description: Set up Cloudflare Workers deployment for web applications with GitHub Actions CI/CD. Use when adding Workers deployment to an existing project, setting up auto-deploy on push/PR, configuring Durable Objects for stateful apps, or creating a dual-deployment pattern (keep Replit/Vercel while adding Workers). Supports Hono framework, static assets, and nodejs_compat.
+description: Set up a new app's first Cloudflare Worker deployment. Use when choosing a local build, preview and release path for a new project.
 license: Apache-2.0
-disable-model-invocation: true
 metadata:
   status: experimental
-  experimental_reason: "Deployment patterns are useful but not yet validated across enough project shapes and Cloudflare account setups."
+  experimental_reason: "The bootstrap workflow still needs validation across project types and Cloudflare accounts."
 ---
 
-# Cloudflare Workers Deployment
+# Set up a new Worker
 
-Deploy web applications to Cloudflare Workers with GitHub Actions automation.
+Build the smallest path from a local request to a verifiable first release.
+By default, finish with a working local build and a release plan. Publishing,
+provisioning resources, granting access and changing DNS need explicit scope.
 
-## Quick Start
+## Find the app
 
-1. Create `wrangler.jsonc` at project root
-2. Create `workers/` directory with Hono entry point
-3. Add GitHub Actions workflows
-4. Set secrets via `wrangler secret put`
-5. Configure GitHub secrets for CI/CD
+Read the project instructions, package scripts, lockfile and CI workflows.
+In a monorepo, follow the build's working directory to the app. Look for
+`cloudflare.config.ts`, `wrangler*.toml`, `wrangler*.json*` and framework
+plugins there. A missing root config tells you little about a package.
 
-## Core Files
+If the app already ships a Worker, use its runbook for deploys, debugging
+and upgrades. Preserve existing hosts, routes and release jobs. If this is
+a new app in a repo that already ships Workers, start with its nearest
+sibling's conventions and give the new Worker its own identity and data.
 
-### wrangler.jsonc
+## Get one request working
 
-```jsonc
-{
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "app-name",
-  "main": "workers/index.ts",
-  "compatibility_date": "2025-01-01",
-  "compatibility_flags": ["nodejs_compat"],
-  "assets": {
-    "directory": "./dist/public/",
-    "binding": "ASSETS",
-    "not_found_handling": "single-page-application"  // SPA routing: serve index.html for unknown paths
-  },
-  "vars": { "ENVIRONMENT": "development" },
-  "env": {
-    "preview": {
-      "name": "app-name-preview",
-      "vars": { "ENVIRONMENT": "preview" }
-    },
-    "production": {
-      "name": "app-name",
-      "vars": { "ENVIRONMENT": "production" }
-    }
-  }
-}
-```
+1. Follow the framework's supported adapter and the project's package
+   manager. For a fresh project without a convention, consult
+   [Cloudflare's CLI guidance](https://developers.cloudflare.com/cf/agents/).
+   For a Wrangler project, use the package's pinned binary. Avoid a second
+   toolchain or a global install just to run a template.
+2. Identify the entry point, static assets and one representative request.
+   Keep the framework's build output separate from hand-edited source.
+   Record the compatibility date and enable only the flags the app needs.
+3. Define each target's Worker name, triggers or routes, bindings and secret
+   **names**. Use local test data and keep preview storage separate from
+   production. Check for remote bindings before making local requests.
+   For stateful coordination, read [Durable Objects](references/durable-objects.md).
+4. Add package scripts for local development, typechecking where applicable,
+   tests and a build that cannot publish. Use the same locked tools in CI.
+   Build from a clean install, start the local runtime and exercise the
+   representative request plus a failure case. For example, verify that a
+   valid key returns its fixture and an unknown key returns 404.
 
-Do NOT hardcode `account_id` - use `CLOUDFLARE_ACCOUNT_ID` env var in CI.
+## Prepare the first release
 
-### workers/index.ts
+Use [GitHub Actions](references/github-actions.md) when the project uses it.
+Keep authenticated release steps separate from untrusted builds. Identify
+the intended account, what will become reachable, any billable resources
+and how to withdraw the first release before enabling a deploy trigger.
 
-```typescript
-import { Hono } from "hono";
-import type { Env } from "./env";
+Report the commands run, observed responses, and any unverified target.
+After an authorized release, match the deployed revision to the build and
+repeat the request on the intended route. For a background Worker, use a
+test event and verify its effect instead.
 
-const app = new Hono<{ Bindings: Env }>();
-
-app.get("/healthz", (c) => c.json({ status: "ok", env: c.env.ENVIRONMENT }));
-
-// API routes here
-app.get("/api/example", (c) => c.json({ message: "Hello" }));
-
-// Fall through to static assets
-app.all("*", async (c) => c.env.ASSETS.fetch(c.req.raw));
-
-export default app;
-```
-
-### workers/env.d.ts
-
-```typescript
-export interface Env {
-  ENVIRONMENT: string;
-  ASSETS: Fetcher;
-  // Add secrets and DO bindings here
-}
-```
-
-## Package.json
-
-Add scripts:
-```json
-"dev:workers": "npm run build && wrangler dev",
-"deploy:preview": "npm run build && wrangler deploy --env preview",
-"deploy:production": "npm run build && wrangler deploy --env production"
-```
-
-Add devDependencies:
-```json
-"@cloudflare/workers-types": "^4.20250620.0",
-"wrangler": "^4.42.0"
-```
-
-Update tsconfig.json:
-```json
-{
-  "include": ["...", "workers/**/*"],
-  "compilerOptions": { "types": ["...", "@cloudflare/workers-types"] }
-}
-```
-
-## GitHub Actions
-
-See [references/github-actions.md](references/github-actions.md) for workflow templates:
-- Auto preview on PRs
-- Auto production on push to main
-
-## Durable Objects
-
-For stateful apps (sessions, scheduled tasks, real-time), see [references/durable-objects.md](references/durable-objects.md).
-
-Key pattern: Use DO alarms instead of `setInterval`.
-
-## Setup Checklist
-
-1. `npm install`
-2. `npx wrangler login`
-3. `npm run deploy:production` (initial deploy)
-4. `npx wrangler secret put SECRET_NAME --env production`
-5. GitHub secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`
-6. Custom domain: Cloudflare dashboard → Workers → Settings → Domains
-
-## Dual Deployment Pattern
-
-Keep existing backend while adding Workers:
-
-```
-project/
-├── server/           # Express/existing backend
-├── workers/          # Hono/Workers backend
-└── shared/           # Common code both import
-    ├── schema.ts
-    ├── data/
-    └── handlers/
-```
+For current API details, consult [Cloudflare's documentation](https://developers.cloudflare.com/)
+or the relevant [Cloudflare skill](https://github.com/cloudflare/skills)
+if available. Neither account access nor a plugin is needed to read the docs.
