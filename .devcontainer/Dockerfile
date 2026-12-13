@@ -78,8 +78,9 @@ RUN sh -c "$(wget -O- https://github.com/deluan/zsh-in-docker/releases/download/
   -a "export PROMPT_COMMAND='history -a' && export HISTFILE=/commandhistory/.bash_history" \
   -x
 
-# Install mise (runtimes installed at runtime by setup.sh)
-RUN curl -fsSL https://mise.run | sh
+# Use the same checked installer as setup.sh.
+COPY scripts/install-mise.sh /tmp/install-mise.sh
+RUN bash /tmp/install-mise.sh
 ENV PATH="/home/node/.local/bin:$PATH"
 
 # Install Claude

@@ -12,9 +12,21 @@
 From a clone at `~/code/dotclaude`:
 
 ```bash
+bash setup.sh --tools-only   # install the locked development tools
+export PATH="$HOME/.local/bin:$PATH"
 mise run bootstrap   # create or reconcile the ~/.claude clone
 mise run doctor      # read-only check of the result
 ```
+
+The tools-only setup trusts the project configuration and installs Node,
+Python, Bun and uv from `mise.lock`. It leaves shell profiles and the Claude
+runtime alone. If mise is missing, setup downloads a checksum-verified binary.
+Use the mise version recommended in `.mise.toml` or newer.
+
+For a tool update, edit `.mise.toml`, match the Python version in
+`.python-version` and the Bun version in CI, then run `mise lock` and
+`mise lock --check`. Review the lock diff for Linux and macOS on x64 and arm64.
+Run `mise exec -- uv sync --locked --extra config` for the Python checks.
 
 `bootstrap` clones `origin` into `~/.claude` on `main` and seeds `settings.json` from `settings.example.json`. When `~/.claude` is already an independent clone it fast-forwards it instead. Anything else at that path (a plain directory, a symlink) is moved to `~/.local/share/dotclaude/migration-backups/` first, and its runtime data (sessions, memory, `settings.json`) stays there until you copy it back. It refuses to touch a git worktree; see [Rollback and recovery](#rollback-and-recovery). `bash setup.sh` runs the same bootstrap after installing mise, the runtimes, and Claude Code.
 
