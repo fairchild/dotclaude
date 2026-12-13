@@ -316,7 +316,30 @@ A cached environment doesn't rerun its setup script, so sessions get what `main`
 
 ### Ecosystem skills
 
-Skill installation and symlinking is driven by [`dotagents.toml`](dotagents.toml) — a manifest declaring which ecosystem skills live in `~/.agents/skills/` and how they're linked into `~/.claude/skills/`. dotclaude authors the first-party skills, and [fairchild/dotfiles](https://github.com/fairchild/dotfiles) links every real skill directory in `~/.claude/skills/` into `~/.agents/skills/` so Codex and Pi see them too. dotfiles also pins third-party skills by ref in its [lock](https://github.com/fairchild/dotfiles/blob/master/agents/shared/third-party-skills.lock.json); those names stay out of `[ecosystem]`, and `[link-to-claude]` can still mirror them into `~/.claude/skills/`. [`scripts/sync-dotagents.py`](scripts/sync-dotagents.py) remains the reconciler: `audit` reports drift, `sync` reconciles, and `status` is a one-liner for hooks. A SessionStart hook runs `status` each session so drift surfaces without blocking.
+dotclaude works on its own. It owns the skills in this repository and
+selects shared skills for Claude in [`dotagents.toml`](dotagents.toml).
+The cloud bundle contains tracked files and needs no links from your machine.
+
+If you also use [dotfiles](https://github.com/fairchild/dotfiles), it links
+authored skills into `~/.agents/skills` for Codex and Pi and restores
+third-party skills from its [lock](https://github.com/fairchild/dotfiles/blob/master/agents/shared/third-party-skills.lock.json).
+For example, dotfiles pins Cloudflare's five skills. The first-release
+workflow `cloudflare-workers-deploy` lives here.
+
+Any provider can populate `~/.agents/skills`. After either installation
+order, run this from the runtime clone to link what's available without
+installing packages.
+
+```sh
+uv run --script ~/.claude/scripts/sync-dotagents.py sync --links-only
+uv run --script ~/.claude/scripts/dotclaude.py doctor
+```
+
+Entries in `[link-to-claude]` outside `[ecosystem]` are optional until a link
+or shared skill exists. A removed target leaves a broken link. Restore the
+target or remove the stale link to opt out. Sync preserves conflicting
+files and directories. See [development](docs/development.md#shared-skills)
+for the full audit and installation commands.
 
 ## Permissions Model
 
