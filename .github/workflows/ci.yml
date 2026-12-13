@@ -85,7 +85,7 @@ jobs:
           bun-version: '1.4.0'
       - run: bun install --frozen-lockfile
         working-directory: webui
-      - run: bun webui/scan.ts --skip-validation
+      - run: bun webui/scan.ts --public --skip-validation
         env:
           CLAUDE_DIR: .
       - run: node .github/scripts/package-webui.mjs
