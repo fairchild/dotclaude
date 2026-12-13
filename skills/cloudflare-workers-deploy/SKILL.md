@@ -2,7 +2,6 @@
 name: cloudflare-workers-deploy
 description: Set up a new app's first Cloudflare Worker deployment. Use when choosing a local build, preview and release path for a new project.
 license: Apache-2.0
-disable-model-invocation: true
 metadata:
   status: experimental
   experimental_reason: "The bootstrap workflow still needs validation across project types and Cloudflare accounts."
