@@ -9,6 +9,10 @@
   UI is right. A PR that changes anything visible carries before/after screenshots,
   plus a recording for a flow, attached with `gh pr create --attach`
   (`pr-closeout`, Visual evidence).
+- A README or other landing page is visible work too, rendered Markdown
+  included. Screenshot it as it renders, refine the look from what the
+  screenshot shows until it reads clearly, quickly and pleasantly, and attach
+  the screenshots to the PR.
 - Check delegated and subagent output independently before calling anything done or
   merge-ready. A subagent's claim is not evidence.
 - End decisions with one recommended next action.
