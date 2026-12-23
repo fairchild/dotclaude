@@ -89,15 +89,11 @@ function publishing(signIn: SignIn, person: Person | undefined): HostedPublishin
   const offer = { audience: AUDIENCE, challenge: () => signIn.challenge() };
   if (!person) return offer;
   const shelf = signIn.shelf();
-  let reserved = new Set<string>();
   return {
     ...offer,
     member: {
-      async store(library) {
-        reserved = new Set(library.skills().map(({ entry }) => entry.frontmatter.name));
-        return new LayeredStore([library, await shelfStore(shelf)]);
-      },
-      publisher: shelfPublisher(shelf, person, (name) => reserved.has(name)),
+      store: async (library) => new LayeredStore([library, await shelfStore(shelf)]),
+      publisher: (library) => shelfPublisher(shelf, person, (name) => library.skills().some(({ entry }) => entry.frontmatter.name === name)),
     },
   };
 }

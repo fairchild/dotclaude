@@ -126,7 +126,9 @@ in `manifest.json` or as downloads. Each names its publisher in
 `_meta["com.cloudcompute.skills/publisher"]`. Nobody reviews a published skill,
 so read it before letting an agent use it.
 
-A skill can have 100 files and 1 MiB in total, and a person 100 skills. Hidden
+A skill can have 100 files and 1 MiB in total, and a person 100 skills. Every
+signed-in listing carries each skill's frontmatter and file paths, so those have
+limits of their own, per skill, per person and overall. Hidden
 files, unsafe paths, machine-bound skills and names the reviewed library already
 uses are refused.
 

@@ -108,7 +108,8 @@ export class SignIn {
     const header = request.headers.get("Authorization");
     if (header === null) return undefined;
     const token = /^Bearer +([^\s]+)$/i.exec(header)?.[1];
-    const valid = token && await this.server.validateToken(this.resource, token, this.env);
+    // Longer than any token issued here, and too long for the store to look up.
+    const valid = token && token.length <= 400 && await this.server.validateToken(this.resource, token, this.env);
     if (!valid || !valid.scope?.includes(SCOPE)) return null;
     const { sub, name } = valid.props as Person;
     return { sub, name };
@@ -143,7 +144,8 @@ export class SignIn {
       if (pathname === AUTHORIZE && request.method === "POST") return await this.decide(request, oauth);
       return new Response("Method not allowed", { status: 405, headers: { Allow: pathname === CALLBACK ? "GET" : "GET, POST" } });
     } catch (error) {
-      if (error instanceof AuthorizationError) return error.redirectTo ? redirect(error.redirectTo) : startAgain(error.description || "This request is not valid.");
+      // Anyone can register a client, so before consent an error stays here instead of forwarding to its address.
+      if (error instanceof AuthorizationError) return error.redirectTo && !(pathname === AUTHORIZE && request.method === "GET") ? redirect(error.redirectTo) : startAgain(error.description || "This request is not valid.");
       if (error instanceof CimdFetchError) return startAgain("The app asking for access could not be verified.");
       throw error;
     }
@@ -214,7 +216,7 @@ export class SignIn {
     });
     if (payload.nonce !== nonce) throw new Error("nonce mismatch");
     if (!payload.sub || payload.sub.length > 200) throw new Error("unusable subject");
-    const name = typeof payload.name === "string" ? payload.name.replace(/[\p{Cc}\p{Cf}]/gu, "").trim().slice(0, 80) : "";
+    const name = typeof payload.name === "string" ? [...payload.name.toWellFormed().replace(/[\p{Cc}\p{Cf}]/gu, "").trim()].slice(0, 80).join("") : "";
     return { sub: payload.sub, name: name || "A cloudcompute.com member" };
   }
 }

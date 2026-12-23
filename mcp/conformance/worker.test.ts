@@ -390,3 +390,30 @@ describe("tools without a sign-in", () => {
     expect((await ask("publish_skill", { files: [] })).body.error.code).toBe(-32602);
   });
 });
+
+describe("publishing", () => {
+  test("is absent until it is configured, even with the storage already deployed", async () => {
+    const unconfigured = { ...env, SHELF: {}, PUBLIC_ORIGIN: "https://skills.example", AUTH_ORIGIN: "https://auth.example", AUTH_CLIENT_ID: "" };
+    const ask = async (method: string, params = {}) => (await send(method, params, { Authorization: "Bearer junk" }, unconfigured)).json() as any;
+    expect((await ask("tools/list")).result.tools.map((tool: any) => tool.name)).toEqual(["recommend_skills", "read_skill"]);
+    expect((await ask("tools/call", { name: "publish_skill", arguments: {} })).error.code).toBe(-32602);
+    for (const path of ["/oauth/authorize", "/oauth/callback", "/oauth/register", "/.well-known/oauth-protected-resource", "/.well-known/oauth-authorization-server"]) {
+      expect((await worker.fetch(new Request(`https://skills.example${path}`), unconfigured as never)).status).toBe(404);
+    }
+  });
+
+  test("the tools keep working when members' skills can't be read, so a bad one can be removed", async () => {
+    const removed: string[] = [];
+    const member = {
+      publisher: () => ({ publish: async () => "created" as const, unpublish: async (name: string) => { removed.push(name); } }),
+      store: () => { throw new Error("unreadable"); },
+    };
+    const as = (method: string, params: Record<string, unknown> = {}) =>
+      serve(modernRequest(MCP, ++nextId, method, params), env, { audience: "members", challenge: () => new Response(), member });
+    expect((await as("tools/list")).response.status).toBe(200);
+    expect((await as("server/discover")).response.status).toBe(200);
+    expect((await as("tools/call", { name: "unpublish_skill", arguments: { name: "bad" } })).response.status).toBe(200);
+    expect(removed).toEqual(["bad"]);
+    expect((await as("skills/list")).response.status).toBe(500);
+  });
+});

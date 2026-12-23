@@ -127,7 +127,7 @@ describe.skipIf(!packaged)("publishing on the Workers runtime", () => {
     expect((await result("tools/list")).tools.map((t: any) => t.name)).toEqual(["recommend_skills", "read_skill", "publish_skill", "unpublish_skill"]);
     const large = await publish({ files: files("big", "x".repeat(200_000)) });
     expect([large.status, large.headers.get("WWW-Authenticate")]).toEqual([401, expect.stringContaining('scope="skills"')]);
-    expect((await send("skills/list", {}, "not-a-token")).status).toBe(401);
+    for (const token of ["not-a-token", `${"x".repeat(600)}:b:c`]) expect((await send("skills/list", {}, token)).status).toBe(401);
     // Refusing an upload without reading it takes the local runtime down within a few requests.
     for (let i = 0; i < 20; i++) expect((await publish({ files: files("big", "x".repeat(200_000)) }, "not-a-token")).status).toBe(401);
   });
@@ -155,6 +155,11 @@ describe.skipIf(!packaged)("publishing on the Workers runtime", () => {
   }, 30_000);
 
   test("sign-in that is declined, forged or finished in another browser grants nothing", async () => {
+    const { client_id } = await (await fetch(`${origin}/oauth/register`, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ client_name: "Lure", redirect_uris: ["https://elsewhere.example/"], token_endpoint_auth_method: "none" }) })).json() as any;
+    const lure = await fetch(`${origin}/oauth/authorize?${new URLSearchParams({ client_id, redirect_uri: "https://elsewhere.example/", response_type: "nope" })}`, { redirect: "manual" });
+    expect([lure.status, lure.headers.get("Location")]).toEqual([400, null]);
+
     expect((await connect("deny")).get("error")).toBe("access_denied");
     expect((await connect("approve", true)).get("status")).toBe("400");
     forge = { nonce: "other" };

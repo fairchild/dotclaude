@@ -10,9 +10,14 @@ import { DurableObject } from "cloudflare:workers";
 import { PUBLISHER_META_KEY, PublishRefused, SnapshotStore, type Publisher, type SkillStore, type StoredSkill, type Submission } from "../http.ts";
 
 const MAX_SKILLS_PER_PERSON = 100;
+/**
+ * Every listing reads all the entries at once, and one call to a Durable Object carries at most
+ * 32 MiB. These count characters of entry JSON, which take up to two bytes each on the way.
+ */
+export const LISTING_LIMITS = { skill: 32 * 1024, person: 256 * 1024, everyone: 8 * 1024 * 1024 };
 
 export interface Person { sub: string; name: string }
-type Outcome = "created" | "replaced" | "exists" | "taken" | "full";
+type Outcome = "created" | "replaced" | "exists" | "taken" | "full" | "listing" | "crowded" | "closed";
 
 export class Shelf extends DurableObject {
   constructor(ctx: DurableObjectState, env: unknown) {
@@ -41,9 +46,15 @@ export class Shelf extends DurableObject {
       if (holder !== undefined && !replace) return "exists";
       const [{ held } = { held: 0 }] = [...sql.exec("SELECT COUNT(*) AS held FROM skills WHERE owner = ?", owner)];
       if (holder === undefined && Number(held) >= MAX_SKILLS_PER_PERSON) return "full";
+      const entry = JSON.stringify(stored);
+      const others = (where: string, ...bindings: string[]) =>
+        Number([...sql.exec(`SELECT COALESCE(SUM(LENGTH(stored)), 0) AS size FROM skills WHERE name != ?${where}`, name, ...bindings)][0]!.size);
+      if (entry.length > LISTING_LIMITS.skill) return "listing";
+      if (others(" AND owner = ?", owner) + entry.length > LISTING_LIMITS.person) return "crowded";
+      if (others("") + entry.length > LISTING_LIMITS.everyone) return "closed";
       sql.exec("DELETE FROM files WHERE name = ?", name);
       sql.exec("INSERT OR REPLACE INTO skills (name, owner, stored, updated_at) VALUES (?, ?, ?, ?)",
-        name, owner, JSON.stringify(stored), new Date().toISOString());
+        name, owner, entry, new Date().toISOString());
       for (const { path, bytes } of files) {
         sql.exec("INSERT INTO files (name, path, bytes) VALUES (?, ?, ?)", name, path, bytes.slice().buffer);
       }
@@ -86,6 +97,9 @@ export function shelfPublisher(shelf: ShelfStub, person: Person, reserved: (name
       if (outcome === "taken") throw new PublishRefused(`Someone else published a skill named ${name}. Choose another name.`);
       if (outcome === "exists") throw new PublishRefused(`You already published ${name}. Confirm with the user, then publish again with replace set to true.`);
       if (outcome === "full") throw new PublishRefused(`You have ${MAX_SKILLS_PER_PERSON} published skills, the most allowed. Unpublish one first.`);
+      if (outcome === "listing") throw new PublishRefused("The skill's frontmatter and file paths take up too much room in the listing. Use fewer files or shorter paths.");
+      if (outcome === "crowded") throw new PublishRefused("Your skills take up all the listing room one person can have. Unpublish one first, or use fewer files.");
+      if (outcome === "closed") throw new PublishRefused("The library has no room for more published skills right now.");
       return outcome;
     },
     async unpublish(name) {
