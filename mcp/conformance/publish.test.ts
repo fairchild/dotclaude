@@ -126,6 +126,7 @@ describe("publishing", () => {
     ["aliases that multiply", [text("SKILL.md", skill("x", `a: &a [${"xxxxxxxx,".repeat(90)}]\nb: &b [${"*a,".repeat(9)}]\nc: [${"*b,".repeat(9)}]\n`))], "frontmatter"],
     ["half a character in a path", [main, text("\ud800.md", "x")], "Unsafe or hidden path"],
     ["half a character in the frontmatter", [text("SKILL.md", skill("x", 'note: "\\ud800"\n'))], "invalid characters"],
+    ["frontmatter nested too deeply", [text("SKILL.md", skill("x", `note: ${"[".repeat(40)}${"]".repeat(40)}\n`))], "nests too deeply"],
     ["a file list too long to put in every listing", [main, ...Array.from({ length: 99 }, (_, i) => text(`${"é".repeat(250)}${i}`, ""))], "too much room"],
     ["more than 100 files", [main, ...Array.from({ length: 100 }, (_, i) => text(`f${i}`, ""))], "Invalid arguments"],
     ["no files", [], "Invalid arguments"],

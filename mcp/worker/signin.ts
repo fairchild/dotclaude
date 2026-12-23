@@ -35,6 +35,8 @@ const PROVIDER_PATHS = new Set(["/.well-known/oauth-authorization-server", "/oau
 
 const base64url = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64url");
 const random = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
+/** A name someone else chose, fit to show on one line. */
+const displayName = (text: string) => [...text.toWellFormed().replace(/[\p{Cc}\p{Cf}]/gu, "").trim()].slice(0, 80).join("");
 const escape = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
 const jwks = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
@@ -57,8 +59,9 @@ function page(title: string, body: string, status = 200, headers = new Headers()
 }
 
 function consentPage(details: ConsentDescription, handle: string, headers: Headers): Response {
-  const app = escape(details.clientName);
-  return page(`Connect ${details.clientName}?`, `
+  const name = displayName(details.clientName) || "this app";
+  const app = escape(name);
+  return page(`Connect ${name}?`, `
 <p class="description">${app} will be able to read skills shared by signed-in members, and publish, replace or remove skills as you.</p>
 <p class="meta">Access goes to <strong>${escape(details.redirectHost)}</strong> · ${details.clientDomain ? `Published by <strong>${escape(details.clientDomain)}</strong>` : "App name not verified"}</p>
 ${details.redirectIsLoopback ? "<p><strong>This sends access to an app on your computer.</strong> Continue only if you just started connecting from it.</p>" : ""}
@@ -107,7 +110,7 @@ export class SignIn {
   async person(request: Request): Promise<Person | null | undefined> {
     const header = request.headers.get("Authorization");
     if (header === null) return undefined;
-    const token = /^Bearer +([^\s]+)$/i.exec(header)?.[1];
+    const token = /^Bearer +([!-~]+)$/i.exec(header)?.[1];
     // Longer than any token issued here, and too long for the store to look up.
     const valid = token && token.length <= 400 && await this.server.validateToken(this.resource, token, this.env);
     if (!valid || !valid.scope?.includes(SCOPE)) return null;
@@ -216,7 +219,7 @@ export class SignIn {
     });
     if (payload.nonce !== nonce) throw new Error("nonce mismatch");
     if (!payload.sub || payload.sub.length > 200) throw new Error("unusable subject");
-    const name = typeof payload.name === "string" ? [...payload.name.toWellFormed().replace(/[\p{Cc}\p{Cf}]/gu, "").trim()].slice(0, 80).join("") : "";
+    const name = typeof payload.name === "string" ? displayName(payload.name) : "";
     return { sub: payload.sub, name: name || "A cloudcompute.com member" };
   }
 }

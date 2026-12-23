@@ -18,6 +18,7 @@ export const MAX_PUBLISHED_BYTES = 1024 * 1024;
 /** Every listing carries each skill's frontmatter and file list, so one skill can't be allowed to swell it. */
 const MAX_PUBLISHED_FILES = 100;
 const MAX_FRONTMATTER_CHARS = 8 * 1024;
+const MAX_FRONTMATTER_DEPTH = 32;
 
 export interface SkillFile { path: string; bytes: Uint8Array }
 export interface Submission { name: string; entry: SkillEntry; files: SkillFile[] }
@@ -93,16 +94,19 @@ function decode(path: string, content: string, encoding: "utf-8" | "base64"): Ui
   return new Uint8Array(bytes);
 }
 
+const shallow = (value: unknown, depth = MAX_FRONTMATTER_DEPTH): boolean =>
+  typeof value !== "object" || value === null || (depth > 0 && Object.values(value).every((item) => shallow(item, depth - 1)));
+
 /**
- * YAML aliases can make a short document expand enormously, or contain itself, and its escapes can
- * spell half a character, which strict JSON parsers reject along with the whole listing.
+ * YAML aliases can make a short document expand enormously, or contain itself. Its escapes can spell
+ * half a character, and it can nest very deeply; strict JSON parsers reject a whole listing over either.
  */
 function plainData(value: unknown): boolean {
   const wellFormed = (key: string, item: unknown) => {
     if (!key.isWellFormed() || (typeof item === "string" && !item.isWellFormed())) throw new Error("lone surrogate");
     return item;
   };
-  try { return JSON.stringify(value, wellFormed).length <= 2 * MAX_FRONTMATTER_CHARS; } catch { return false; }
+  try { return JSON.stringify(value, wellFormed).length <= 2 * MAX_FRONTMATTER_CHARS && shallow(value); } catch { return false; }
 }
 
 export function readSubmission(files: z.infer<typeof PublishArguments>["files"]): Submission {
@@ -133,7 +137,7 @@ export function readSubmission(files: z.infer<typeof PublishArguments>["files"])
   if (source.indexOf("\n---", 3) > MAX_FRONTMATTER_CHARS) throw new PublishRefused("The SKILL.md frontmatter is larger than 8 KiB.");
   const checked = checkFrontmatter(source);
   if ("reason" in checked) throw new PublishRefused(`${checked.reason}.`);
-  if (!plainData(checked.frontmatter)) throw new PublishRefused("The SKILL.md frontmatter has invalid characters, or YAML aliases that expand too far.");
+  if (!plainData(checked.frontmatter)) throw new PublishRefused("The SKILL.md frontmatter has invalid characters, nests too deeply, or uses YAML aliases that expand too far.");
   const { name, description } = checked.frontmatter;
   if (name.length > 64) throw new PublishRefused("The skill name is longer than 64 characters.");
   if (!description.trim() || description.length > 1024) throw new PublishRefused("The description must be 1 to 1024 characters.");
