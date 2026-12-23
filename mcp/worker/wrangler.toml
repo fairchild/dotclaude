@@ -29,11 +29,16 @@ POSTHOG_HOST = "https://us.i.posthog.com"
 # This deployment names itself in `server/discover`; without the binding a server
 # announces the package name, `skill-server`.
 SERVER_NAME = "dotclaude-skills-hosted"
-# Publishing is off until AUTH_CLIENT_ID is set and an OAUTH_KV namespace is bound; until then the
-# server is read-only and has no sign-in. Turning it on: mcp/README.md, "Turning it on".
+# Publishing is on while AUTH_CLIENT_ID is set and OAUTH_KV is bound. Emptying AUTH_CLIENT_ID makes the
+# server read-only again and keeps what people published. Forks: mcp/README.md, "Turning it on".
 PUBLIC_ORIGIN = "https://skills.cloudcompute.com"
 AUTH_ORIGIN = "https://auth.cloudcompute.com"
-AUTH_CLIENT_ID = ""
+AUTH_CLIENT_ID = "EBcNNZsIwUNCjLwlHvxtxElixlnLRPcE"
+
+# Sign-in grants, kept by the OAuth provider (worker/signin.ts).
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "ddaf871f460c4dd1abf48f80b50748cc"
 
 # Skills published by signed-in people (worker/shelf.ts).
 [[durable_objects.bindings]]
