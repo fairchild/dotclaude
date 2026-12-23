@@ -13,6 +13,8 @@
 import { ProtocolError, ProtocolErrorCode, Server, type CacheHint } from "@modelcontextprotocol/server";
 
 import { PUBLISH_TOOLS, callPublishTool, publishTools, type Publishing } from "./publish.ts";
+import { READING_TOOLS, callReadingTool } from "./reading-tools.ts";
+import type { Ranker } from "./recommend.ts";
 import type { SkillStore, StoredSkill } from "./store.ts";
 import { version } from "../version.ts";
 import {
@@ -39,6 +41,8 @@ export interface SkillsServerOptions {
   cache?: Required<CacheHint>;
   /** Offer the publishing tools; omit to serve skills read-only. */
   publishing?: Publishing;
+  /** What `recommend_skills` judges by; omit for the deterministic rankers. */
+  rankers?: readonly Ranker[];
 }
 
 const NO_CACHE: Required<CacheHint> = { ttlMs: 0, cacheScope: "private" };
@@ -113,7 +117,7 @@ export function createSkillsServer(store: SkillStore, options: SkillsServerOptio
     {
       capabilities: {
         resources: {},
-        ...(publishing ? { tools: {} } : {}),
+        tools: {},
         extensions: { [EXTENSION_ID]: { directoryRead: true } },
       },
       cacheHints: { "resources/list": cache, "resources/read": cache, "server/discover": cache, "tools/list": cache },
@@ -219,15 +223,14 @@ export function createSkillsServer(store: SkillStore, options: SkillsServerOptio
     return { resources: page, ...(next ? { nextCursor: next } : {}), ...cache };
   });
 
-  if (publishing) {
-    server.setRequestHandler("tools/list", () => ({ tools: publishTools(publishing) }));
-    server.setRequestHandler("tools/call", ({ params }) => {
-      if (!PUBLISH_TOOLS.has(params.name)) {
-        throw new ProtocolError(ProtocolErrorCode.InvalidParams, `unknown tool: ${clip(params.name)}`);
-      }
-      return callPublishTool(params.name, params.arguments, publishing);
-    });
-  }
+  server.setRequestHandler("tools/list", () => ({ tools: [...READING_TOOLS, ...(publishing ? publishTools(publishing) : [])] }));
+  server.setRequestHandler("tools/call", ({ params }) => {
+    if (READING_TOOLS.some((tool) => tool.name === params.name)) {
+      return callReadingTool(params.name, params.arguments, { skills: served(), read: (name, path) => store.read(name, path), rankers: options.rankers });
+    }
+    if (publishing && PUBLISH_TOOLS.has(params.name)) return callPublishTool(params.name, params.arguments, publishing);
+    throw new ProtocolError(ProtocolErrorCode.InvalidParams, `unknown tool: ${clip(params.name)}`);
+  });
 
   return server;
 }

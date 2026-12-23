@@ -10,6 +10,7 @@ import { existsSync, readdirSync, readFileSync, mkdtempSync, rmSync, statSync } 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { serve } from "../worker/handler.ts";
 import worker from "../worker/worker.ts";
 import { EXTENSION_ID } from "../core/types.ts";
 import { buildSnapshot } from "../worker/snapshot.ts";
@@ -367,5 +368,23 @@ describe("posthog emission", () => {
     } finally {
       globalThis.fetch = realFetch;
     }
+  });
+});
+
+describe("tools without a sign-in", () => {
+  test("anyone can find and open a skill, and usage names the skill opened but never the task", async () => {
+    expect((await rpc("tools/list")).result.tools.map((tool: any) => tool.name)).toEqual(["recommend_skills", "read_skill"]);
+    const ask = async (name: string, args: object) => {
+      const served = await serve(modernRequest(MCP, 1, "tools/call", { name, arguments: args }), env);
+      return { ...served, body: await served.response.json() as any };
+    };
+    const found = await ask("recommend_skills", { task: "split a pdf into pages" });
+    expect(found.body.result.structuredContent.skills[0].name).toBe("pdf-processing");
+    expect(JSON.stringify([found.method, found.skill, found.outcome])).not.toContain("pdf");
+    const opened = await ask("read_skill", { name: "pdf-processing" });
+    expect(opened.body.result.content[0].text).toBe(readFileSync(join(FIXTURES, "pdf-processing", "SKILL.md"), "utf8"));
+    expect(opened.skill).toBe("pdf-processing");
+    expect((await ask("read_skill", { name: "bound-skill" })).body.result.isError).toBe(true);
+    expect((await ask("publish_skill", { files: [] })).body.error.code).toBe(-32602);
   });
 });

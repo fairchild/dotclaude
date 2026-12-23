@@ -12,6 +12,27 @@ tarball as the `skill-server-v<version>` GitHub release, so the newest
 
 ## [Unreleased]
 
+## [0.1.0-rc.5] - 2026-12-23
+
+Agents can ask which skills fit a task, and open one, with ordinary tools.
+
+### Added
+
+- `recommend_skills` takes a description of the work and returns the skills that
+  fit, best first, each with a score and, unless turned off, a reason. It
+  returns none when nothing fits. The answer is computed from names and
+  descriptions, without a model or a network call.
+- `read_skill` returns a skill's `SKILL.md`, or another of its text files, for
+  clients that don't read MCP resources.
+- Package hosts can pass `rankers` to `createSkillsServer` to judge with an
+  embedding or a language model beside, or instead of, the built-in rankers.
+
+### Changed
+
+- The server always declares the `tools` capability and lists these two tools.
+  Neither needs a sign-in. A signed-in caller's answers include published
+  skills, with their publisher's name.
+
 ## [0.1.0-rc.4] - 2026-12-23
 
 Signed-in people can publish skills through a connected MCP client, once the
@@ -149,7 +170,8 @@ first release candidate. It served MCP protocol revisions up to 2025-11-25.
 - A Node CLI and importable modules, built and released through GitHub with
   attested artifacts.
 
-[Unreleased]: https://github.com/fairchild/dotclaude/compare/skill-server-v0.1.0-rc.4...HEAD
+[Unreleased]: https://github.com/fairchild/dotclaude/compare/skill-server-v0.1.0-rc.5...HEAD
+[0.1.0-rc.5]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.5
 [0.1.0-rc.4]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.4
 [0.1.0-rc.3]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.3
 [0.1.0-rc.2]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.2

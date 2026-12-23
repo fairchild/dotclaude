@@ -196,9 +196,11 @@ export async function serve(request: Request, env: Env, publishing?: HostedPubli
 
   const method = Array.isArray(parsed) ? "<batch>"
     : typeof (parsed as { method?: unknown })?.method === "string" ? String((parsed as { method: string }).method) : "<response>";
-  const params = (parsed as { params?: { uri?: unknown; name?: unknown } } | null)?.params;
+  const params = (parsed as { params?: { uri?: unknown; name?: unknown; arguments?: { name?: unknown } } } | null)?.params;
   if (needsSignIn(method, params?.name)) return signIn();
-  const named = typeof params?.uri === "string" ? (parseSkillUri(params.uri)?.[0] ?? "") : "";
+  // A recommended task's text is the caller's own words, so it is never recorded.
+  const opened = method === "tools/call" && params?.name === "read_skill" ? params.arguments?.name : undefined;
+  const named = typeof params?.uri === "string" ? (parseSkillUri(params.uri)?.[0] ?? "") : typeof opened === "string" ? opened : "";
 
   try {
     // Usage metrics name public skills only; what members publish stays out of them.

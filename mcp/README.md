@@ -59,10 +59,57 @@ historical package retention is not provided.
 For HTTP download routes, supported formats, and `Accept` negotiation, see
 [Skill HTTP downloads](worker/HTTP.md).
 
+## Finding a skill
+
+Two tools, open to anyone, put the library within reach of clients that show
+their model tools but not skills or resources.
+
+`recommend_skills` takes a `task`, a sentence or two about the work, and
+returns up to `limit` skills (5 by default), best first:
+
+```json
+{ "skills": [{
+  "name": "pr-closeout",
+  "score": 0.75,
+  "reason": "Matches “pull”, “request”, “ready” and “merge”.",
+  "description": "…",
+  "uri": "skill://pr-closeout/SKILL.md"
+}] }
+```
+
+A `score` runs from 0 to 1 and compares the skills in one answer; it isn't a
+probability. Nothing scoring under 0.2 is returned, so the list can be empty.
+Set `reasons` to `false` to leave the reasons out. The task's text isn't logged
+or kept.
+
+`read_skill` returns a skill's `SKILL.md` and names its other files, which it
+reads when given a `path`. It returns text files up to 256 KiB.
+
+### How skills are ranked
+
+[`core/recommend.ts`](core/recommend.ts) runs a list of rankers and combines
+their scores as independent evidence. Each ranker has a `trust` from 0 to 1 that
+caps what it can add. Two run today, both deterministic: one weighs the words a
+task shares with a skill's name and description by how rare they are, and one,
+at half trust, does the same through a short list of related words.
+
+An embedding or a language model joins as another `Ranker`. It can be slow or
+fail without breaking the answer: a ranker that throws is skipped. Give one that
+makes a network call its own timeout.
+
+```ts
+createSkillsServer(store, { rankers: [...deterministicRankers, embeddings] });
+```
+
+`conformance/recommend-cases.ts` holds tasks and the skills that should come
+back. `bun test conformance/recommend.test.ts` measures against them, which is
+how to tell whether a new ranker helps. When a real task gets a poor answer, add
+it there.
+
 ## Publishing
 
 Someone connected to the hosted server can publish a skill by asking their
-agent to. The server offers two tools:
+agent to. The server offers two more tools:
 
 - `publish_skill` takes every file in the skill. The `name` in SKILL.md's
   frontmatter becomes the skill's name, which belongs to whoever publishes it
@@ -83,8 +130,8 @@ uses are refused.
 
 ### Turning it on
 
-Until these two values exist the server is read-only, with no tools and no
-sign-in.
+Until these two values exist the server is read-only, with no publishing tools
+and no sign-in.
 
 1. Register an OAuth client at auth.cloudcompute.com: public, using PKCE, with
    the callback `https://skills.cloudcompute.com/oauth/callback` and no API
@@ -391,7 +438,8 @@ binding as is.
 | `resources/directory/read` | `directoryRead: true` (optional) | stdio, stateless HTTP | Cursor, 200 children/page | Manifest-derived only, no live `readdir` | `-32602` for an unknown or non-directory URI; cache fields |
 | `resources/list` | base `resources` capability | stdio, stateless HTTP | Cursor, 200 entries/page | Same per-skill limits | Flattened across every served skill; a `SKILL.md` is named for its skill |
 | `resources/read` | base `resources` capability | stdio, stateless HTTP | None | 16 MiB per skill (scan time) | Text/blob split by extension; `-32602` for an unknown resource (requested URI in `error.data.uri`) or a directory read attempted here |
-| `tools/list`, `tools/call` | `tools`, only where [publishing](#publishing) is on | stateless HTTP | None | 100 files, 1 MiB total | `publish_skill` and `unpublish_skill`; `401` without a sign-in |
+| `tools/list`, `tools/call` | `tools` | stdio, stateless HTTP | None | 256 KiB per file read | `recommend_skills` and `read_skill` |
+| the same, where [publishing](#publishing) is on | `tools` | stateless HTTP | None | 100 files, 1 MiB total | `publish_skill` and `unpublish_skill`; `401` without a sign-in |
 | `server/discover` | none | stdio, stateless HTTP | None | None | Answered by the SDK from the declared capabilities |
 
 Every method over the stateless HTTP binding shares one 64 KiB cap on the
@@ -409,7 +457,7 @@ binding also has no SSE stream and no sessions, and only
 
 **Upstream conformance.** The
 [MCP conformance suite](https://github.com/modelcontextprotocol/conformance)
-(checked at `96a6f947`) runs against `cli.ts serve` with
+(checked at `96a6f947`, before the server had tools) runs against `cli.ts serve` with
 `--spec-version 2026-07-28`; the Skills scenarios are opt-in and need
 `--force`. `sep-2640-skills-enumeration`, `-manifest` and `-directory` pass
 with no warnings, as do `sep-2164-resource-not-found`, `resources-list` and

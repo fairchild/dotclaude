@@ -1,0 +1,120 @@
+/** Which skills a task gets, over the library as the hosted service serves it, and what the two reading tools answer. */
+import { describe, expect, test } from "bun:test";
+import { join } from "node:path";
+
+import { FsStore } from "../core/fs-store.ts";
+import { READING_TOOLS, callReadingTool, type Library } from "../core/reading-tools.ts";
+import { deterministicRankers, recommend, type Ranker } from "../core/recommend.ts";
+import { PUBLISHER_META_KEY } from "../core/types.ts";
+import { CASES } from "./recommend-cases.ts";
+
+const store = new FsStore(join(import.meta.dir, "../../skills"), () => {});
+const skills = store.skills().filter(({ tier }) => tier === "portable");
+const library: Library = { skills, read: (name, path) => store.read(name, path) };
+const names = async (task: string, limit = 3, rankers?: readonly Ranker[]) => (await recommend(task, skills, limit, rankers)).map(({ name }) => name);
+const call = async (tool: string, input: unknown, from = library) => {
+  const { content, isError, structuredContent } = await callReadingTool(tool, input, from);
+  return { texts: content.map((c) => (c as { text: string }).text), refused: isError === true, found: (structuredContent as any)?.skills };
+};
+
+describe("ranking", () => {
+  test("the right skill comes first for most tasks, and nothing comes back for unrelated ones", async () => {
+    const answers = await Promise.all(CASES.map(async ({ task, want }) => ({ task, want, got: await names(task) })));
+    const fitting = answers.filter(({ want }) => want.length);
+    const first = fitting.filter(({ want, got }) => want.includes(got[0]!));
+    const missed = fitting.filter(({ want, got }) => !got.some((name) => want.includes(name)));
+    if (process.env.RANKING) console.log({ tasks: fitting.length, first: first.length, missed });
+    // Floors, a little under what the rankers reach. Raise them with a better ranker.
+    expect(first.length / fitting.length).toBeGreaterThanOrEqual(0.8);
+    expect(missed.length / fitting.length).toBeLessThanOrEqual(0.15);
+    expect(answers.filter(({ want, got }) => !want.length && got.length)).toEqual([]);
+  });
+
+  test("the same task always gets the same answer", async () => {
+    const task = "review this pull request";
+    expect(await recommend(task, skills, 10)).toEqual(await recommend(task, skills, 10));
+  });
+
+  test("what a skill says it is not for doesn't attract the task", async () => {
+    const skill = (name: string, description: string) => ({ tier: "portable" as const, entry: { uri: `skill://${name}/SKILL.md`, frontmatter: { name, description }, resources: [] } });
+    const found = await recommend("translate a novel", [skill("prose", "Edits essays. Not for translating a novel."), skill("polyglot", "Translates a novel.")], 5);
+    expect(found.map(({ name }) => name)).toEqual(["polyglot"]);
+  });
+});
+
+describe("adding a ranker", () => {
+  const meaning: Ranker = { name: "meaning", trust: 0.9, rank: async () => [{ name: "macos-agent-pressure", score: 0.9, reason: "It frees up a busy Mac." }, { name: "invented", score: 1 }] };
+
+  test("one that understands more finds what words miss, and one that fails changes nothing", async () => {
+    const task = "everything has ground to a halt";
+    expect(await names(task)).not.toContain("macos-agent-pressure");
+    const [best, ...rest] = await recommend(task, skills, 5, [...deterministicRankers, meaning]);
+    expect(best).toMatchObject({ name: "macos-agent-pressure", reason: "It frees up a busy Mac." });
+    expect(rest.map(({ name }) => name)).not.toContain("invented");
+
+    const down: Ranker = { name: "down", trust: 1, rank: () => { throw new Error("offline"); } };
+    expect(await names("review this pull request", 5, [down, ...deterministicRankers])).toEqual(await names("review this pull request", 5));
+  });
+
+  test("a score outside 0 to 1 can't break the others", async () => {
+    const wild: Ranker = { name: "wild", trust: 1, rank: () => [{ name: "release", score: 40 }, { name: "copy-review", score: Number.NaN }] };
+    const task = "review the copy on a page";
+    const found = await recommend(task, skills, 10, [...deterministicRankers, wild]);
+    expect(found[0]).toMatchObject({ name: "release", score: 1 });
+    expect(found.slice(1)).toEqual((await recommend(task, skills, 9)));
+  });
+});
+
+describe("recommend_skills", () => {
+  test("answers with what a client needs to choose and open a skill, as text and as structure", async () => {
+    const { texts, found } = await call("recommend_skills", { task: "get my pull request ready to merge", limit: 2 });
+    expect(found.length).toBeLessThanOrEqual(2);
+    expect(found[0]).toEqual({ name: "pr-closeout", score: expect.any(Number), reason: expect.any(String), description: expect.any(String), uri: "skill://pr-closeout/SKILL.md" });
+    expect(JSON.parse(texts[0]!)).toEqual({ skills: found });
+    expect((await call("recommend_skills", { task: "get my pull request ready to merge", reasons: false })).found[0]).not.toHaveProperty("reason");
+  });
+
+  test("says who published a skill nobody reviewed", async () => {
+    const published = { tier: "portable" as const, entry: { uri: "skill://sourdough/SKILL.md", frontmatter: { name: "sourdough", description: "Bakes sourdough bread." }, resources: [], _meta: { [PUBLISHER_META_KEY]: "Ada" } } };
+    const { found } = await call("recommend_skills", { task: "bake sourdough bread" }, { ...library, skills: [...skills, published] });
+    expect(found[0]).toMatchObject({ name: "sourdough", publisher: "Ada" });
+  });
+
+  test("refuses a missing, blank or oversized task and an unknown argument", async () => {
+    for (const input of [undefined, { task: "  " }, { task: "x".repeat(2001) }, { task: "x", limit: 0 }, { task: "x", extra: 1 }]) {
+      expect((await call("recommend_skills", input)).refused).toBe(true);
+    }
+  });
+});
+
+describe("read_skill", () => {
+  const large = skills.find(({ entry }) => entry.resources !== "dynamic" && entry.resources.length > 1)!;
+  const name = large.entry.frontmatter.name;
+
+  test("opens SKILL.md, names the other files, and reads one of them", async () => {
+    const { texts } = await call("read_skill", { name });
+    expect(texts[0]).toBe(new TextDecoder().decode((await store.read(name, "SKILL.md"))!));
+    const path = texts[1]!.slice(`Other files in ${name}: `.length).split(", ").find((file) => file.endsWith(".md"))!;
+    expect((await call("read_skill", { name, path })).texts).toEqual([new TextDecoder().decode((await store.read(name, path))!)]);
+  });
+
+  test("refuses unknown skills and any path the manifest doesn't list", async () => {
+    expect((await call("read_skill", { name: "no-such-skill" })).refused).toBe(true);
+    for (const path of ["../../README.md", "/etc/passwd", "nope.md", "."]) expect((await call("read_skill", { name, path })).refused).toBe(true);
+  });
+
+  test("a binary or very large file is pointed to, not returned", async () => {
+    const file = (path: string, size: number) => ({ uri: `skill://blob/${path}`, digest: `sha256:${"0".repeat(64)}`, size });
+    const blob = { tier: "portable" as const, entry: { uri: "skill://blob/SKILL.md", frontmatter: { name: "blob", description: "" }, resources: [file("a.bin", 2), file("b.txt", 1 << 20)] } };
+    const from: Library = { skills: [blob], read: () => new Uint8Array([0xff, 0xfe]) };
+    expect(await call("read_skill", { name: "blob", path: "a.bin" }, from)).toMatchObject({ refused: true, texts: [expect.stringContaining("isn't text")] });
+    expect(await call("read_skill", { name: "blob", path: "b.txt" }, from)).toMatchObject({ refused: true, texts: [expect.stringContaining("too large")] });
+  });
+});
+
+test("the tools read well where an app cuts their descriptions short", () => {
+  for (const { title, description } of READING_TOOLS) {
+    expect(title).toMatch(/^[A-Z][a-z]+ [a-z]+$/);
+    expect(description!.length).toBeLessThanOrEqual(36);
+  }
+});

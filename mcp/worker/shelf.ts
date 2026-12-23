@@ -7,10 +7,9 @@
  */
 import { DurableObject } from "cloudflare:workers";
 
-import { PublishRefused, SnapshotStore, type Publisher, type SkillStore, type StoredSkill, type Submission } from "../http.ts";
+import { PUBLISHER_META_KEY, PublishRefused, SnapshotStore, type Publisher, type SkillStore, type StoredSkill, type Submission } from "../http.ts";
 
 const MAX_SKILLS_PER_PERSON = 100;
-export const PUBLISHER_META_KEY = "com.cloudcompute.skills/publisher";
 
 export interface Person { sub: string; name: string }
 type Outcome = "created" | "replaced" | "exists" | "taken" | "full";
