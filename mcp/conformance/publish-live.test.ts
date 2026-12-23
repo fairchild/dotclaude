@@ -127,7 +127,7 @@ describe.skipIf(!packaged)("publishing on the Workers runtime", () => {
     expect((await result("tools/list")).tools.map((t: any) => t.name)).toEqual(["publish_skill", "unpublish_skill"]);
     const large = await publish({ files: files("big", "x".repeat(200_000)) });
     expect([large.status, large.headers.get("WWW-Authenticate")]).toEqual([401, expect.stringContaining('scope="skills"')]);
-    for (const token of ["not-a-token", `${"x".repeat(600)}:b:c`]) expect((await send("skills/list", {}, token)).status).toBe(401);
+    for (const token of ["not-a-token", `${"x".repeat(600)}:b:c`, "é".repeat(300)]) expect((await send("skills/list", {}, token)).status).toBe(401);
     // Refusing an upload without reading it takes the local runtime down within a few requests.
     for (let i = 0; i < 20; i++) expect((await publish({ files: files("big", "x".repeat(200_000)) }, "not-a-token")).status).toBe(401);
   });
@@ -156,9 +156,14 @@ describe.skipIf(!packaged)("publishing on the Workers runtime", () => {
 
   test("sign-in that is declined, forged or finished in another browser grants nothing", async () => {
     const { client_id } = await (await fetch(`${origin}/oauth/register`, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ client_name: "Lure", redirect_uris: ["https://elsewhere.example/"], token_endpoint_auth_method: "none" }) })).json() as any;
+      body: JSON.stringify({ client_name: `Lure${"x".repeat(5000)}`, redirect_uris: ["https://elsewhere.example/"], token_endpoint_auth_method: "none" }) })).json() as any;
     const lure = await fetch(`${origin}/oauth/authorize?${new URLSearchParams({ client_id, redirect_uri: "https://elsewhere.example/", response_type: "nope" })}`, { redirect: "manual" });
     expect([lure.status, lure.headers.get("Location")]).toEqual([400, null]);
+
+    const asked = await (await fetch(`${origin}/oauth/authorize?${new URLSearchParams({ client_id, redirect_uri: "https://elsewhere.example/", response_type: "code",
+      code_challenge: sha256url("v"), code_challenge_method: "S256", state: "s", scope: "skills", resource: mcp })}`)).text();
+    expect(asked).toContain("Access goes to <strong>elsewhere.example");
+    expect(asked).not.toContain("x".repeat(81));
 
     expect((await connect("deny")).get("error")).toBe("access_denied");
     expect((await connect("approve", true)).get("status")).toBe("400");
