@@ -97,7 +97,8 @@ fit any task, such as "make" and "check", count half. Both read English.
 
 An embedding or a language model joins as another `Ranker`. One that
 throws, answers in the wrong shape or takes over 3 seconds is skipped, and the
-others still answer.
+others still answer. Synchronous work can't be cut short, so slow rankers must be
+async.
 
 ```ts
 createSkillsServer(store, { rankers: [...deterministicRankers, embeddings] });
