@@ -12,6 +12,14 @@ tarball as the `skill-server-v<version>` GitHub release, so the newest
 
 ## [Unreleased]
 
+## [0.1.0-rc.6] - 2026-12-23
+
+### Changed
+
+- Publishing is on at `https://skills.cloudcompute.com`. Anyone with a
+  cloudcompute.com account can publish a skill from a connected client, and
+  signed-in callers see what others published.
+
 ## [0.1.0-rc.5] - 2026-12-23
 
 Agents can ask which skills fit a task, and open one, with ordinary tools.
@@ -175,7 +183,8 @@ first release candidate. It served MCP protocol revisions up to 2025-11-25.
 - A Node CLI and importable modules, built and released through GitHub with
   attested artifacts.
 
-[Unreleased]: https://github.com/fairchild/dotclaude/compare/skill-server-v0.1.0-rc.5...HEAD
+[Unreleased]: https://github.com/fairchild/dotclaude/compare/skill-server-v0.1.0-rc.6...HEAD
+[0.1.0-rc.6]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.6
 [0.1.0-rc.5]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.5
 [0.1.0-rc.4]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.4
 [0.1.0-rc.3]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.3

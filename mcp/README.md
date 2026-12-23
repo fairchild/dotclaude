@@ -135,8 +135,8 @@ uses are refused.
 
 ### Turning it on
 
-Until these two values exist the server is read-only, with no publishing tools
-and no sign-in.
+It is on at `skills.cloudcompute.com`. A fork, or a server without these two
+values, is read-only, with no publishing tools and no sign-in.
 
 1. Register an OAuth client at auth.cloudcompute.com: public, using PKCE, with
    the callback `https://skills.cloudcompute.com/oauth/callback` and no API

@@ -56,7 +56,7 @@ describe.skipIf(!packaged)("publishing on the Workers runtime", () => {
       .replace(/^routes = .*$/m, "") // wrangler dev would present the custom domain as the request's host
       .replace(/PUBLIC_ORIGIN = .*/, `PUBLIC_ORIGIN = "${origin}"`)
       .replace(/AUTH_ORIGIN = .*/, `AUTH_ORIGIN = "http://127.0.0.1:${auth.port}"`)
-      .replace(/AUTH_CLIENT_ID = .*/, 'AUTH_CLIENT_ID = "skills-test"')}\n[[kv_namespaces]]\nbinding = "OAUTH_KV"\nid = "local"\n`);
+      .replace(/AUTH_CLIENT_ID = .*/, 'AUTH_CLIENT_ID = "skills-test"')}`);
     worker = Bun.spawn([join(import.meta.dir, "../node_modules/.bin/wrangler"), "dev", "--config", config, "--ip", "127.0.0.1", "--port", String(port), "--persist-to", state],
       { stdout: "ignore", stderr: "inherit", env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
     for (let i = 0; i < 40; i++) {
