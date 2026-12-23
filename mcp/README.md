@@ -78,7 +78,8 @@ returns up to `limit` skills (5 by default), best first:
 ```
 
 A `score` runs from 0 to 1 and compares the skills in one answer; it isn't a
-probability. Nothing scoring under 0.2 is returned, so the list can be empty.
+probability. Weak matches are dropped, so a task the library doesn't cover usually gets an
+empty list, and sometimes one low-scoring skill that shares a word.
 Set `reasons` to `false` to leave the reasons out. The task's text isn't logged
 or kept.
 
@@ -91,11 +92,12 @@ reads when given a `path`. It returns text files up to 256 KiB.
 their scores as independent evidence. Each ranker has a `trust` from 0 to 1 that
 caps what it can add. Two run today, both deterministic: one weighs the words a
 task shares with a skill's name and description by how rare they are, and one,
-at half trust, does the same through a short list of related words.
+at half trust, does the same through a short list of related words. Verbs that
+fit any task, such as "make" and "check", count half. Both read English.
 
-An embedding or a language model joins as another `Ranker`. It can be slow or
-fail without breaking the answer: a ranker that throws is skipped. Give one that
-makes a network call its own timeout.
+An embedding or a language model joins as another `Ranker`. One that
+throws, answers in the wrong shape or takes over 3 seconds is skipped, and the
+others still answer.
 
 ```ts
 createSkillsServer(store, { rankers: [...deterministicRankers, embeddings] });

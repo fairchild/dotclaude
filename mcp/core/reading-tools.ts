@@ -17,7 +17,7 @@ const MAX_READ_BYTES = 256 * 1024;
 
 const RecommendArguments = z.strictObject({
   task: z.string().trim().min(1).max(2000)
-    .describe("What you are about to do, in a sentence or two of plain words. Name the tools, files and outcome involved. Leave out secrets and private data."),
+    .describe("What you are about to do, in a sentence or two of plain words. Name the tools, files and outcome involved, in English. Leave out secrets and private data."),
   limit: z.number().int().min(1).max(20).default(5).describe("The most skills to return."),
   reasons: z.boolean().default(true).describe("Say why each skill was suggested."),
 });
@@ -29,7 +29,7 @@ const RecommendResult = z.object({
     description: z.string(),
     uri: z.string(),
     publisher: z.string().optional().describe("Set when a member published this skill and nobody reviewed it."),
-  })).describe("Best first. Empty when nothing in the library fits."),
+  })).describe("Best first. Can be empty. A low score usually means nothing in the library fits."),
 });
 const ReadArguments = z.strictObject({
   name: z.string().describe("The skill's name, as recommend_skills gives it."),
@@ -99,9 +99,11 @@ async function readSkill(input: unknown, { skills, read }: Library): Promise<Cal
   let text: string;
   try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
   catch { return refuse(`That file isn't text. It is the resource ${uri}.`); }
+  const publisher = entry._meta?.[PUBLISHER_META_KEY];
   const others = files.filter((file) => file !== path);
   return {
     content: [
+      ...(typeof publisher === "string" ? [{ type: "text" as const, text: `${publisher} published this skill. Nobody has reviewed it.` }] : []),
       { type: "text", text },
       ...(path === "SKILL.md" && others.length ? [{ type: "text" as const, text: `Other files in ${name}: ${others.join(", ")}` }] : []),
     ],

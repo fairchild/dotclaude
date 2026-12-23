@@ -20,7 +20,7 @@ Agents can ask which skills fit a task, and open one, with ordinary tools.
 
 - `recommend_skills` takes a description of the work and returns the skills that
   fit, best first, each with a score and, unless turned off, a reason. It
-  returns none when nothing fits. The answer is computed from names and
+  usually returns none for a task the library doesn't cover. The answer is computed from names and
   descriptions, without a model or a network call.
 - `read_skill` returns a skill's `SKILL.md`, or another of its text files, for
   clients that don't read MCP resources.
@@ -32,6 +32,11 @@ Agents can ask which skills fit a task, and open one, with ordinary tools.
 - The server always declares the `tools` capability and lists these two tools.
   Neither needs a sign-in. A signed-in caller's answers include published
   skills, with their publisher's name.
+
+### Fixed
+
+- Usage metrics record a skill's name only when it is a public skill. A request
+  for any other name used to be recorded as typed.
 
 ## [0.1.0-rc.4] - 2026-12-23
 

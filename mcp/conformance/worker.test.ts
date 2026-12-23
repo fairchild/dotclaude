@@ -384,7 +384,9 @@ describe("tools without a sign-in", () => {
     const opened = await ask("read_skill", { name: "pdf-processing" });
     expect(opened.body.result.content[0].text).toBe(readFileSync(join(FIXTURES, "pdf-processing", "SKILL.md"), "utf8"));
     expect(opened.skill).toBe("pdf-processing");
-    expect((await ask("read_skill", { name: "bound-skill" })).body.result.isError).toBe(true);
+    for (const name of ["bound-skill", "a members' skill", "x".repeat(5000)]) {
+      expect(await ask("read_skill", { name })).toMatchObject({ skill: "", outcome: "error:tool", body: { result: { isError: true } } });
+    }
     expect((await ask("publish_skill", { files: [] })).body.error.code).toBe(-32602);
   });
 });

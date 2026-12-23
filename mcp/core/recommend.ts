@@ -21,8 +21,8 @@ export interface Ranker {
   name: string;
   /** 0 to 1. Scales this ranker's scores, so it caps what the ranker can contribute alone. */
   trust: number;
-  /** Skills left out score 0. A ranker that throws is skipped, so one outage can't take recommendations down. */
-  rank(task: string, skills: StoredSkill[]): Match[] | Promise<Match[]>;
+  /** Skills left out score 0. A ranker that throws, answers badly or takes too long is skipped, so one outage can't take recommendations down. */
+  rank(task: string, skills: readonly StoredSkill[]): Match[] | Promise<Match[]>;
 }
 
 const STOP = new Set(("a about after all am an and any are as at be been before being but by can could did do does doing done for from get " +
@@ -47,14 +47,23 @@ const SAME = new Map(Object.entries({
 
 interface Word { stem: string; said: string }
 function words(text: string): Word[] {
-  return (text.toLowerCase().normalize("NFKD").replace(/['’]s\b/g, "").match(/[\p{L}\p{N}]+/gu) ?? [])
+  return (text.toLowerCase().normalize("NFKD").replace(/\p{Script=Latin}\p{M}+/gu, (letter) => letter[0]!).replace(/['’]s\b/g, "").match(/[\p{L}\p{N}]+/gu) ?? [])
     .flatMap((said) => (SAME.get(said) ?? said).split(" ").map((word) => ({ stem: stem(word), said: word })))
     .filter(({ said }) => said.length > 1 && !STOP.has(said));
 }
 
-/** "Not for X" and "Do not use when Y" name what a skill is wrong for, so they must not attract X and Y. */
+/** Sentences like "Not for X" and "Do not use when Y" name what a skill is wrong for, so they must not attract X and Y. */
 const positive = (description: string) =>
   description.split(/(?<=[.!?;])\s+/).filter((s) => !/^(?:not\b|do not\b|don't\b|never\b|skip\b)/i.test(s)).join(" ");
+
+/** Verbs that fit any task. "Fix" alone doesn't make a bike repair a job for a skill that fixes builds. */
+const GENERIC = new Set("add build change check clean create draw find fix generate look make move plan run set start test work write".split(" ").map(stem));
+
+/** How telling a word is: high when few skills hold it, highest when none does, and halved for a generic verb. */
+const telling = (word: string, holding: number, skills: number) =>
+  Math.log(1 + (skills - holding + 0.5) / (holding + 0.5)) * (GENERIC.has(word) ? 0.5 : 1);
+
+const distinct = (task: string) => [...new Map(words(task).map((w) => [w.stem, w])).values()];
 
 const list = (items: string[]) => items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 
@@ -63,7 +72,7 @@ export const wordRanker: Ranker = {
   name: "words",
   trust: 1,
   rank(task, skills) {
-    const asked = [...new Map(words(task).map((w) => [w.stem, w])).values()];
+    const asked = distinct(task);
     const docs = skills.map(({ entry }) => {
       const name = words(entry.frontmatter.name.replaceAll("-", " "));
       const body = words(positive(entry.frontmatter.description));
@@ -74,17 +83,14 @@ export const wordRanker: Ranker = {
       return { name: entry.frontmatter.name, counts, length: 3 * name.length + body.length };
     });
     const average = docs.reduce((n, d) => n + d.length, 0) / (docs.length || 1);
-    const rarity = new Map(asked.map((w) => {
-      const holding = docs.filter((d) => d.counts.has(w.stem)).length;
-      return [w.stem, Math.log(1 + (docs.length - holding + 0.5) / (holding + 0.5))];
-    }));
-    const total = [...rarity.values()].reduce((a, b) => a + b, 0) || 1;
+    const weight = new Map(asked.map((w) => [w.stem, telling(w.stem, docs.filter((d) => d.counts.has(w.stem)).length, docs.length)]));
+    const total = [...weight.values()].reduce((a, b) => a + b, 0) || 1;
     return docs.flatMap((doc) => {
       const hits = asked.filter((w) => doc.counts.has(w.stem));
       if (!hits.length) return [];
       const score = hits.reduce((sum, w) => {
         const count = doc.counts.get(w.stem)!;
-        return sum + rarity.get(w.stem)! * (count / (count + 0.6 * (0.4 + 0.6 * doc.length / average)));
+        return sum + weight.get(w.stem)! * (count / (count + 0.6 * (0.4 + 0.6 * doc.length / average)));
       }, 0) / total;
       return [{ name: doc.name, score, reason: `Matches ${list(hits.map((w) => `“${w.said}”`))}.` }];
     });
@@ -104,57 +110,73 @@ const RELATED = [
   "summarise summarize summary extract", "make create build generate", "pin lock",
 ].map((group) => new Set(group.split(" ").map(stem)));
 
-/** The word ranker again, asked in the words the task could have used instead. */
+/** The word ranker's idea again, counting a word as present when the skill uses a related one. */
 export const relatedRanker: Ranker = {
   name: "related words",
   trust: 0.5,
   rank(task, skills) {
-    const asked = [...new Map(words(task).map((w) => [w.stem, w])).values()];
     const docs = skills.map(({ entry }) => ({
       name: entry.frontmatter.name,
       stems: new Map(words(`${entry.frontmatter.name.replaceAll("-", " ")} ${positive(entry.frontmatter.description)}`).map((w) => [w.stem, w.said])),
     }));
+    const asked = distinct(task).map((w) => {
+      const group = [w.stem, ...(RELATED.find((g) => g.has(w.stem)) ?? [])];
+      return { ...w, group, weight: telling(w.stem, docs.filter(({ stems }) => group.some((s) => stems.has(s))).length, docs.length) };
+    });
+    const total = asked.reduce((sum, { weight }) => sum + weight, 0) || 1;
     return docs.flatMap(({ name, stems }) => {
-      const pairs = asked.flatMap((w) => {
-        if (stems.has(w.stem)) return [{ w, found: w.said, direct: true }];
-        const group = RELATED.find((g) => g.has(w.stem));
-        const other = group && [...group].find((s) => stems.has(s));
-        return other ? [{ w, found: stems.get(other)!, direct: false }] : [];
+      const hits = asked.flatMap((w) => {
+        const found = w.group.find((s) => stems.has(s));
+        return found ? [{ ...w, direct: found === w.stem, found: stems.get(found)! }] : [];
       });
-      const indirect = pairs.filter((p) => !p.direct);
+      const indirect = hits.filter(({ direct }) => !direct);
       if (!indirect.length) return [];
-      return [{ name, score: pairs.length / asked.length, reason: `Related: ${list(indirect.map((p) => `“${p.w.said}” and “${p.found}”`))}.` }];
+      const score = hits.reduce((sum, { weight }) => sum + weight, 0) / total;
+      return [{ name, score, reason: `Related: ${list(indirect.map(({ said, found }) => `“${said}” and “${found}”`))}.` }];
     });
   },
 };
 
 export const deterministicRankers: readonly Ranker[] = [wordRanker, relatedRanker];
 
-/** Below this, a match is usually one incidental word. */
-const FLOOR = 0.2;
+/** Below this, a match is usually one incidental word. Set by measuring against recommend-cases.ts. */
+const FLOOR = 0.17;
+
+const RANKER_DEADLINE_MS = 3000;
+const share = (n: unknown) => typeof n === "number" ? Math.min(1, Math.max(0, n || 0)) : 0;
+
+/** One ranker's best match for each skill, scaled by its trust. Rejects if the ranker fails, answers badly or is late. */
+async function judge(ranker: Ranker, task: string, skills: readonly StoredSkill[]): Promise<Map<string, Match>> {
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("too slow")), RANKER_DEADLINE_MS); });
+  try {
+    const best = new Map<string, Match>();
+    for (const { name, score, reason } of await Promise.race([ranker.rank(task, skills), late])) {
+      const scaled = share(ranker.trust) * share(score);
+      if (scaled > (best.get(name)?.score ?? 0)) best.set(name, { name, score: scaled, ...(reason ? { reason } : {}) });
+    }
+    return best;
+  } finally { clearTimeout(timer!); }
+}
 
 /**
- * Best first; empty when nothing fits. Scores combine as independent evidence,
+ * Best first; empty when nothing scores high enough. Scores combine as independent evidence,
  * 1 - (1 - a)(1 - b): agreement raises a skill, and a ranker with nothing to
  * say lowers none. Ties go to catalog order, so the same task and catalog
  * always give the same answer while every ranker is deterministic.
  */
-export async function recommend(task: string, skills: StoredSkill[], limit: number, rankers = deterministicRankers): Promise<Match[]> {
-  const judged = await Promise.allSettled(rankers.map(async (ranker) => ({ trust: ranker.trust, matches: await ranker.rank(task, skills) })));
-  const combined = new Map(skills.map(({ entry }) => [entry.frontmatter.name, { score: 0, strongest: 0, reason: undefined as string | undefined }]));
-  for (const result of judged) {
-    if (result.status === "rejected") continue;
-    for (const { name, score, reason } of result.value.matches) {
-      const skill = combined.get(name);
-      if (!skill) continue; // a model can name a skill that isn't here
-      const share = result.value.trust * Math.min(1, Math.max(0, score || 0));
-      skill.score = 1 - (1 - skill.score) * (1 - share);
-      if (reason && share > skill.strongest) Object.assign(skill, { strongest: share, reason });
-    }
-  }
-  return [...combined]
-    .filter(([, { score }]) => score >= FLOOR)
-    .sort(([, a], [, b]) => b.score - a.score)
+export async function recommend(task: string, skills: readonly StoredSkill[], limit: number, rankers = deterministicRankers): Promise<Match[]> {
+  const judged = (await Promise.allSettled(rankers.map((ranker) => judge(ranker, task, skills))))
+    .flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
+  // From the catalog, not the rankers: a model can name a skill that isn't here.
+  return skills.map(({ entry: { frontmatter: { name } } }) => {
+    const matches = judged.flatMap((best) => best.get(name) ?? []);
+    const score = 1 - matches.reduce((missed, match) => missed * (1 - match.score), 1);
+    const reason = matches.filter((match) => match.reason).sort((a, b) => b.score - a.score)[0]?.reason;
+    return { name, score, ...(reason ? { reason } : {}) };
+  })
+    .filter(({ score }) => score >= FLOOR)
+    .sort((a, b) => b.score - a.score)
     .slice(0, limit)
-    .map(([name, { score, reason }]) => ({ name, score: Math.round(score * 100) / 100, ...(reason ? { reason } : {}) }));
+    .map((match) => ({ ...match, score: Math.round(match.score * 100) / 100 }));
 }
