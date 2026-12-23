@@ -1,4 +1,4 @@
-import { LayeredStore, handleRequest, serve, type Env as BaseEnv, type HostedPublishing, type Served } from "../http.ts";
+import { LayeredStore, discardBody, handleRequest, serve, type Env as BaseEnv, type HostedPublishing, type Served } from "../http.ts";
 import { shelfPublisher, shelfStore, type Person } from "./shelf.ts";
 import { SignIn, type SignInEnv } from "./signin.ts";
 
@@ -106,7 +106,10 @@ function publishing(signIn: SignIn, person: Person | undefined): HostedPublishin
 async function serveMcp(request: Request, env: Env, signIn: SignIn | undefined): Promise<Served> {
   if (!signIn) return serve(request, env);
   const person = await signIn.person(request);
-  if (person === null) return { response: signIn.challenge(), method: "<rejected>", skill: "", outcome: "http:401", responseBytes: 0 };
+  if (person === null) {
+    await discardBody(request);
+    return { response: signIn.challenge(), method: "<rejected>", skill: "", outcome: "http:401", responseBytes: 0 };
+  }
   return serve(request, env, publishing(signIn, person));
 }
 

@@ -128,6 +128,8 @@ describe.skipIf(!packaged)("publishing on the Workers runtime", () => {
     const large = await publish({ files: files("big", "x".repeat(200_000)) });
     expect([large.status, large.headers.get("WWW-Authenticate")]).toEqual([401, expect.stringContaining('scope="skills"')]);
     expect((await send("skills/list", {}, "not-a-token")).status).toBe(401);
+    // Refusing an upload without reading it takes the local runtime down within a few requests.
+    for (let i = 0; i < 20; i++) expect((await publish({ files: files("big", "x".repeat(200_000)) }, "not-a-token")).status).toBe(401);
   });
 
   test("a published skill reaches signed-in people only, and stays its publisher's", async () => {

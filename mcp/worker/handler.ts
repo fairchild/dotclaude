@@ -138,6 +138,11 @@ async function readBody(request: Request, limit: number): Promise<Uint8Array | "
   return bytes;
 }
 
+/** Read an upload before refusing it: a runtime or proxy may drop the connection over one left unread. */
+export async function discardBody(request: Request): Promise<void> {
+  await readBody(request, MAX_MEMBER_BODY_BYTES);
+}
+
 function withTimeout<T>(work: Promise<T>): Promise<T> {
   let timeout: ReturnType<typeof setTimeout> | undefined;
   return Promise.race([
@@ -173,7 +178,7 @@ export async function serve(request: Request, env: Env, publishing?: HostedPubli
     publishing && !publishing.member && method === "tools/call" && typeof tool === "string" && PUBLISH_TOOLS.has(tool);
   // Judged from the headers first: a whole skill is over the anonymous limit, and 413 would hide the sign-in.
   if (needsSignIn(request.headers.get("Mcp-Method"), request.headers.get("Mcp-Name"))) {
-    await readBody(request, MAX_MEMBER_BODY_BYTES); // discarded: a proxy may drop the connection over an unread upload
+    await discardBody(request);
     return signIn();
   }
 
