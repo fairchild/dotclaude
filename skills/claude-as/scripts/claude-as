@@ -8,6 +8,8 @@
 #   claude-as -p "task"               no name: $CLAUDE_AS_PROFILE, or plain claude when it's unset
 #   claude-as -- "task"               no name, when the first thing for claude isn't a flag
 #   claude-as work --link-only        build or repair the profile folder, don't start
+#   eval "$(claude-as work --env)"    make this shell the work profile, then run plain claude;
+#                                     eval "$(CLAUDE_AS_PROFILE= claude-as --env)" goes back
 #   claude-as --list                  each profile's signed-in account, plain claude's too;
 #                                     * marks $CLAUDE_AS_PROFILE, ⚠ a login that isn't the declared one
 #   claude-as --guide                 open the illustrated guide in your browser
@@ -33,6 +35,11 @@
 #                                           + browser profiles found for work
 #                                           (passed as --settings; Claude doesn't read a
 #                                           settings.local.json from CLAUDE_CONFIG_DIR)
+#
+# Its env block is also exported, so anything claude starts on its own (Remote Control's
+# sessions, background agents) runs as the profile. Remote Control takes --settings only after
+# its verb, and only when the profile has settings beyond env. Plain claude in a shell set up
+# by --env gets the login, the shared layers and the profile's env, but not its other settings.
 #
 # Tooling and config are kept apart. The tooling is the claude-as skill (~/.claude/skills/claude-as/:
 # this script, profile.md, guide.html); link the script onto your PATH. Your own layers live in
@@ -142,6 +149,10 @@ unset CLAUDE_CONFIG_DIR CLAUDE_PROFILE CLAUDE_CHROME_PROFILE CLAUDE_CHROME_PROFI
       CLAUDE_AS_ACCOUNT
 if [ -z "$profile" ]; then
   [ "${1:-}" = "--link-only" ] && { echo "claude-as: --link-only needs a profile name" >&2; exit 2; }
+  if [ "${1:-}" = "--env" ]; then
+    echo "unset CLAUDE_CONFIG_DIR CLAUDE_PROFILE CLAUDE_CHROME_PROFILE CLAUDE_CHROME_PROFILE_DIR CLAUDE_SAFARI_PROFILE CLAUDE_AS_ACCOUNT"
+    exit 0
+  fi
   if command -v jq >/dev/null; then
     check_login "$HOME" "$(declared_in "$HOME/.claude/settings.json")" "plain claude" "$HOME/.claude/settings.json"
   fi
@@ -235,9 +246,29 @@ jq -n --argjson base "$(json_or_empty "$home/settings.local.json")" \
 built "$dir/settings.local.json" "$tmp"
 
 [ "${1:-}" = "--link-only" ] && { echo "claude-as: $dir built (chrome: ${chrome_name}${chrome_dir:+ → $chrome_dir}, safari: $safari_want)"; exit 0; }
+
+# The session's env goes into the process environment too, not only into --settings, so whatever
+# claude starts itself (Remote Control's sessions, background agents) runs as this profile.
+settings="$dir/settings.local.json"
+session_env() { jq -j '.env // {} | to_entries[] | "\(.key)=\(.value | tostring)\u0000"' "$settings"; }
+if [ "${1:-}" = "--env" ]; then
+  printf 'export CLAUDE_CONFIG_DIR=%q\n' "$dir"
+  while IFS= read -r -d '' kv; do printf 'export %s=%q\n' "${kv%%=*}" "${kv#*=}"; done < <(session_env)
+  exit 0
+fi
 check_login "$dir" "$account" "claude-as $profile" "$overlay/settings.json"
-# remote-control takes --settings only after the verb.
-verb=()
-case "${1:-}" in remote-control|rc) verb=("$1"); shift ;; esac
-CLAUDE_CONFIG_DIR="$dir" CLAUDE_PROFILE="$profile" \
-  exec claude ${verb[@]+"${verb[@]}"} --settings "$dir/settings.local.json" "$@"
+export CLAUDE_CONFIG_DIR="$dir"
+while IFS= read -r -d '' kv; do export "$kv"; done < <(session_env)
+
+case "${1:-}" in
+  remote-control|rc)
+    # Remote Control refuses a --settings before its verb. After the verb it applies to the
+    # sessions it starts, but also turns off the auto-compact and auto mode Remote Control would
+    # give them, so pass it only when the profile has settings beyond env, which is exported.
+    verb="$1"; shift
+    if jq -e 'del(.env) | length > 0' "$settings" >/dev/null; then
+      exec claude "$verb" --settings "$settings" "$@"
+    fi
+    exec claude "$verb" "$@" ;;
+esac
+exec claude --settings "$settings" "$@"

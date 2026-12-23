@@ -84,6 +84,11 @@ claude-as <name> remote-control     # a server: start sessions in this directory
 - Keep the terminal open while you use it.
 - The server reads the profile's settings once. After the profile's settings change, restart it.
 - For the default profile or plain `claude`, use `claude-as -- remote-control`. Without the `--`, `remote-control` is read as a profile name.
+- The profile's env is exported as well as passed in `--settings`, so the sessions the server starts run as the profile. The server gets `--settings` only when the profile has settings beyond env, since with it Remote Control's sessions lose the auto-compact and auto mode it otherwise turns on.
+
+## Plain `claude` as a profile
+
+To make a shell a profile and then use plain `claude` there, run `eval "$(claude-as <name> --env)"`. That shell's `claude` gets the profile's login, the shared layers and the profile's env, but not its other settings, such as permissions. `eval "$(CLAUDE_AS_PROFILE= claude-as --env)"` switches the shell back.
 
 ## Default profile
 
