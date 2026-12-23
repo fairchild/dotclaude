@@ -3,6 +3,8 @@
 #
 #   claude-as work                    start Claude signed in as the "work" profile
 #   claude-as Work -c                 case doesn't matter; anything after the name goes to claude
+#   claude-as work --remote-control   a session you can also drive from claude.ai/code or the app
+#   claude-as work remote-control     a server: start sessions here from claude.ai/code or the app
 #   claude-as -p "task"               no name: $CLAUDE_AS_PROFILE, or plain claude when it's unset
 #   claude-as -- "task"               no name, when the first thing for claude isn't a flag
 #   claude-as work --link-only        build or repair the profile folder, don't start
@@ -172,7 +174,13 @@ for name in "${shared[@]}"; do
   fi
 done
 
-built() { [ -L "$1" ] && rm "$1"; mv "$2" "$1"; }
+# An unchanged file stays put: a running remote-control server stops starting sessions when its
+# settings file changes.
+built() {
+  if [ ! -L "$1" ] && cmp -s "$2" "$1"; then rm "$2"; return; fi
+  [ -L "$1" ] && rm "$1"
+  mv "$2" "$1"
+}
 
 tmp="$(mktemp)"
 {
@@ -228,4 +236,8 @@ built "$dir/settings.local.json" "$tmp"
 
 [ "${1:-}" = "--link-only" ] && { echo "claude-as: $dir built (chrome: ${chrome_name}${chrome_dir:+ → $chrome_dir}, safari: $safari_want)"; exit 0; }
 check_login "$dir" "$account" "claude-as $profile" "$overlay/settings.json"
-CLAUDE_CONFIG_DIR="$dir" CLAUDE_PROFILE="$profile" exec claude --settings "$dir/settings.local.json" "$@"
+# remote-control takes --settings only after the verb.
+verb=()
+case "${1:-}" in remote-control|rc) verb=("$1"); shift ;; esac
+CLAUDE_CONFIG_DIR="$dir" CLAUDE_PROFILE="$profile" \
+  exec claude ${verb[@]+"${verb[@]}"} --settings "$dir/settings.local.json" "$@"
