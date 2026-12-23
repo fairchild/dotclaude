@@ -15,13 +15,12 @@
 import { createHash } from "node:crypto";
 import { opendirSync, readdirSync, lstatSync, realpathSync, statSync } from "node:fs";
 import { basename, join, relative } from "node:path";
-import { parse as parseYaml } from "yaml";
+import { isSkillName, parseFrontmatter, skillEntry } from "./entry.ts";
 import { checkedPath, readSkillFile } from "./files.ts";
 
 import {
   MAX_RESOURCES_PER_SKILL,
   MAX_TOTAL_BYTES_PER_SKILL,
-  PORTABILITY_META_KEY,
   type Portability,
   type SkillEntry,
   skillUri,
@@ -78,21 +77,8 @@ function walkFiles(root: string): string[] {
   return files.sort();
 }
 
-export function parseFrontmatter(source: string): Record<string, unknown> | null {
-  if (!source.startsWith("---")) return null;
-  const end = source.indexOf("\n---", 3);
-  if (end === -1) return null;
-  let parsed: unknown;
-  try {
-    parsed = parseYaml(source.slice(3, end + 1));
-  } catch {
-    return null; // a live directory holds skills this server did not author
-  }
-  return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
-}
-
 export function scanSkill(dir: string, name = basename(dir)): ScannedSkill | ScanDiagnostic {
-  if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.exec(name)?.[0] !== name) return { skill: name, reason: "unsafe skill name" };
+  if (!isSkillName(name)) return { skill: name, reason: "unsafe skill name" };
   try {
     dir = realpathSync(dir);
 
@@ -126,18 +112,7 @@ export function scanSkill(dir: string, name = basename(dir)): ScannedSkill | Sca
       };
     });
 
-    const metadata = (frontmatter.metadata ?? {}) as Record<string, unknown>;
-    const tier = metadata.portability === "machine-bound" ? "machine-bound" : "portable";
-    return {
-      dir,
-      tier,
-      entry: {
-        uri: skillUri(name, "SKILL.md"),
-        frontmatter: frontmatter as SkillEntry["frontmatter"],
-        resources,
-        _meta: { [PORTABILITY_META_KEY]: tier },
-      },
-    };
+    return { dir, ...skillEntry(name, frontmatter as SkillEntry["frontmatter"], resources) };
   } catch (error) {
     return { skill: name, reason: error instanceof Error ? error.message : "cannot scan skill" };
   }

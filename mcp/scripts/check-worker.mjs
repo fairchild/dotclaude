@@ -14,3 +14,7 @@ try {
   const code = await new Promise(resolve => test.on('exit', resolve));
   if (code !== 0) throw new Error(`Worker integration failed (${code})`);
 } finally { proc.kill('SIGTERM'); }
+// The same bundle with publishing turned on, against a stand-in for CloudCompute Auth.
+const publishing = spawn('bun', ['test', 'conformance/publish-live.test.ts'], { stdio: 'inherit', env: { ...process.env, SKILLS_WORKER_PACKAGE: resolve('.worker-package') } });
+const publishingCode = await new Promise(resolve => publishing.on('exit', resolve));
+if (publishingCode !== 0) throw new Error(`Publishing check failed (${publishingCode})`);

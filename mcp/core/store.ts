@@ -45,3 +45,26 @@ export class SnapshotStore implements SkillStore {
     return skill ? skill.entry : { error: "unknown skill" };
   }
 }
+
+/** Several stores as one catalog. Where two hold the same name, the earlier store's skill is the one served. */
+export class LayeredStore implements SkillStore {
+  constructor(private layers: SkillStore[]) {}
+
+  private owner(name: string): SkillStore | undefined {
+    return this.layers.find((layer) => layer.skills().some((s) => s.entry.frontmatter.name === name));
+  }
+
+  skills(): StoredSkill[] {
+    const seen = new Set<string>();
+    return this.layers.flatMap((layer) => layer.skills()).filter(({ entry }) =>
+      !seen.has(entry.frontmatter.name) && seen.add(entry.frontmatter.name));
+  }
+
+  read(name: string, rel: string): Promise<Uint8Array | null> | Uint8Array | null {
+    return this.owner(name)?.read(name, rel) ?? null;
+  }
+
+  refresh(name: string): SkillEntry | { error: string } {
+    return this.owner(name)?.refresh(name) ?? { error: "unknown skill" };
+  }
+}

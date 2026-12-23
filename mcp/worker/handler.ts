@@ -1,7 +1,8 @@
 import { createMcpHandler, type CacheHint, type McpHttpHandler } from "@modelcontextprotocol/server";
 
 import { createSkillsServer } from "../core/server.ts";
-import { SnapshotStore, type StoredSkill } from "../core/store.ts";
+import { PUBLISH_TOOLS, type Publisher } from "../core/publish.ts";
+import { SnapshotStore, type SkillStore, type StoredSkill } from "../core/store.ts";
 import { parseSkillUri } from "../core/types.ts";
 import { serveHttp } from "./http.ts";
 import { negotiate } from "./accept.ts";
@@ -34,22 +35,48 @@ async function loadStore(assets: Env["ASSETS"]): Promise<SnapshotStore> {
 }
 
 const MAX_BODY_BYTES = 64 * 1024;
+/** Room for a whole skill in base64 and JSON escapes, for signed-in callers only. */
+const MAX_MEMBER_BODY_BYTES = 3 * 1024 * 1024;
+
+/** A signed-in caller: what they can read beyond the snapshot, and how they publish. */
+export interface Member {
+  publisher: Publisher;
+  store(library: SkillStore): Promise<SkillStore>;
+}
+
+/** Offers the publishing tools. Reading stays anonymous; calling one without a `member` is challenged. */
+export interface HostedPublishing {
+  audience: string;
+  member?: Member;
+  /** The 401 that starts a client's sign-in; it has to be the HTTP response, not a tool result. */
+  challenge(): Response;
+}
 
 /** One SDK handler per assets binding and announced name; it serves 2026-07-28 and rejects anything older. */
 const handlers = new WeakMap<Env["ASSETS"], Map<string, McpHttpHandler>>();
 
-function handlerFor(env: Env): McpHttpHandler {
-  // The cache key is everything the factory reads, so a cached handler never serves another env's values.
+function handlerFor(env: Env, publishing?: HostedPublishing): McpHttpHandler {
   const { ASSETS: assets, SERVER_NAME: name = "skill-server" } = env;
+  const audience = publishing?.audience;
+  // The cache key is everything the factory reads, so a cached handler never serves another env's values.
+  const key = JSON.stringify([name, audience]);
   let byName = handlers.get(assets);
   if (!byName) handlers.set(assets, (byName = new Map()));
-  let handler = byName.get(name);
+  let handler = byName.get(key);
   if (!handler) {
     handler = createMcpHandler(
-      async () => createSkillsServer(await loadStore(assets), { name, cache: SNAPSHOT_CACHE }),
-      { legacy: "reject", responseMode: "json", maxRequestBodySize: MAX_BODY_BYTES },
+      async ({ authInfo }) => {
+        const library = await loadStore(assets);
+        // One person's view travels with their request, so it is never shared and never marked cacheable.
+        const member = authInfo?.extra?.member as Member | undefined;
+        return member && audience
+          ? createSkillsServer(await member.store(library), { name, publishing: { audience, publisher: member.publisher } })
+          : createSkillsServer(library, { name, cache: SNAPSHOT_CACHE, ...(audience ? { publishing: { audience } } : {}) });
+      },
+      // readBody has already held anonymous callers to their smaller limit.
+      { legacy: "reject", responseMode: "json", maxRequestBodySize: MAX_MEMBER_BODY_BYTES },
     );
-    byName.set(name, handler);
+    byName.set(key, handler);
   }
   return handler;
 }
@@ -84,9 +111,9 @@ function outcomeOf(reply: unknown): string {
   return error ? `error:${error.code}` : "ok";
 }
 
-async function readBody(request: Request): Promise<Uint8Array | "too-large" | "unreadable"> {
+async function readBody(request: Request, limit: number): Promise<Uint8Array | "too-large" | "unreadable"> {
   const declared = Number(request.headers.get("content-length") ?? 0);
-  if (!Number.isFinite(declared) || declared < 0 || declared > MAX_BODY_BYTES) return "too-large";
+  if (!Number.isFinite(declared) || declared < 0 || declared > limit) return "too-large";
   const reader = request.body?.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -96,7 +123,7 @@ async function readBody(request: Request): Promise<Uint8Array | "too-large" | "u
         const { value, done } = await reader.read();
         if (done) break;
         size += value.byteLength;
-        if (size > MAX_BODY_BYTES) {
+        if (size > limit) {
           void reader.cancel().catch(() => {});
           return "too-large";
         }
@@ -119,7 +146,7 @@ function withTimeout<T>(work: Promise<T>): Promise<T> {
   ]).finally(() => clearTimeout(timeout));
 }
 
-export async function serve(request: Request, env: Env): Promise<Served> {
+export async function serve(request: Request, env: Env, publishing?: HostedPublishing): Promise<Served> {
   let id: Id = null;
   const reject = (status: number, message: string, code = -32600): Served => {
     const { response, bytes } = json({ jsonrpc: "2.0", id, error: { code, message } }, status);
@@ -141,7 +168,16 @@ export async function serve(request: Request, env: Env): Promise<Served> {
     };
   }
 
-  const body = await readBody(request);
+  const signIn = (): Served => ({ response: publishing!.challenge(), method: "tools/call", skill: "", outcome: "http:401", responseBytes: 0 });
+  const needsSignIn = (method: unknown, tool: unknown) =>
+    publishing && !publishing.member && method === "tools/call" && typeof tool === "string" && PUBLISH_TOOLS.has(tool);
+  // Judged from the headers first: a whole skill is over the anonymous limit, and 413 would hide the sign-in.
+  if (needsSignIn(request.headers.get("Mcp-Method"), request.headers.get("Mcp-Name"))) {
+    await readBody(request, MAX_MEMBER_BODY_BYTES); // discarded: a proxy may drop the connection over an unread upload
+    return signIn();
+  }
+
+  const body = await readBody(request, publishing?.member ? MAX_MEMBER_BODY_BYTES : MAX_BODY_BYTES);
   if (body === "too-large") return reject(413, "Request body too large");
   if (body === "unreadable") return reject(400, "Cannot read request body");
   let parsed: unknown;
@@ -155,12 +191,18 @@ export async function serve(request: Request, env: Env): Promise<Served> {
 
   const method = Array.isArray(parsed) ? "<batch>"
     : typeof (parsed as { method?: unknown })?.method === "string" ? String((parsed as { method: string }).method) : "<response>";
-  const uri = (parsed as { params?: { uri?: unknown } } | null)?.params?.uri;
-  const skill = typeof uri === "string" ? (parseSkillUri(uri)?.[0] ?? "") : "";
+  const params = (parsed as { params?: { uri?: unknown; name?: unknown } } | null)?.params;
+  if (needsSignIn(method, params?.name)) return signIn();
+  const named = typeof params?.uri === "string" ? (parseSkillUri(params.uri)?.[0] ?? "") : "";
 
   try {
+    // Usage metrics name public skills only; what members publish stays out of them.
+    const skill = publishing?.member && (await loadStore(env.ASSETS)).skills().every((s) => s.entry.frontmatter.name !== named) ? "" : named;
     // The gates above already bounded, read and parsed the body, so the SDK takes it as parsed.
-    const answer = await withTimeout(handlerFor(env).fetch(request, { parsedBody: parsed }));
+    const answer = await withTimeout(handlerFor(env, publishing).fetch(request, {
+      parsedBody: parsed,
+      ...(publishing?.member ? { authInfo: { token: "", clientId: "", scopes: [], extra: { member: publishing.member } } } : {}),
+    }));
     const text = await answer.text();
     let reply: unknown = null;
     try { reply = text ? JSON.parse(text) : null; } catch {}
