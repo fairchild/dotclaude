@@ -90,7 +90,7 @@ export interface Served {
   response: Response;
   method: string; // JSON-RPC method, or http:<verb> / <unparsed> / <batch>
   skill: string;
-  outcome: string; // ok | notification | error:<code> | http:<status>
+  outcome: string; // ok | notification | error:<code> | error:tool | http:<status>
   responseBytes: number;
 }
 
@@ -111,8 +111,9 @@ function idOf(parsed: unknown): Id {
 }
 
 function outcomeOf(reply: unknown): string {
-  const error = (reply as { error?: { code?: unknown } } | null)?.error;
-  return error ? `error:${error.code}` : "ok";
+  const { error, result } = (reply ?? {}) as { error?: { code?: unknown }; result?: { isError?: unknown } };
+  if (error) return `error:${error.code}`;
+  return result?.isError === true ? "error:tool" : "ok";
 }
 
 async function readBody(request: Request, limit: number): Promise<Uint8Array | "too-large" | "unreadable"> {
@@ -200,13 +201,15 @@ export async function serve(request: Request, env: Env, publishing?: HostedPubli
 
   const method = Array.isArray(parsed) ? "<batch>"
     : typeof (parsed as { method?: unknown })?.method === "string" ? String((parsed as { method: string }).method) : "<response>";
-  const params = (parsed as { params?: { uri?: unknown; name?: unknown } } | null)?.params;
+  const params = (parsed as { params?: { uri?: unknown; name?: unknown; arguments?: { name?: unknown } } } | null)?.params;
   if (needsSignIn(method, params?.name)) return signIn();
-  const named = typeof params?.uri === "string" ? (parseSkillUri(params.uri)?.[0] ?? "") : "";
+  // A recommended task's text is the caller's own words, so it is never recorded.
+  const opened = method === "tools/call" && params?.name === "read_skill" ? params.arguments?.name : undefined;
+  const named = typeof params?.uri === "string" ? (parseSkillUri(params.uri)?.[0] ?? "") : typeof opened === "string" ? opened : "";
 
   try {
-    // Usage metrics name public skills only; what members publish stays out of them.
-    const skill = publishing && (await loadStore(env.ASSETS)).skills().every((s) => s.entry.frontmatter.name !== named) ? "" : named;
+    // Usage metrics name public skills only: not what members publish, and not whatever else a caller typed.
+    const skill = named && (await loadStore(env.ASSETS)).skills().some((s) => s.entry.frontmatter.name === named) ? named : "";
     // The gates above already bounded, read and parsed the body, so the SDK takes it as parsed.
     const answer = await withTimeout(handlerFor(env, publishing).fetch(request, {
       parsedBody: parsed,

@@ -124,7 +124,7 @@ describe.skipIf(!packaged)("publishing on the Workers runtime", () => {
 
   test("reading and listing tools need no sign-in, and publishing answers 401 even for a large skill", async () => {
     expect((await names()).length).toBeGreaterThan(0);
-    expect((await result("tools/list")).tools.map((t: any) => t.name)).toEqual(["publish_skill", "unpublish_skill"]);
+    expect((await result("tools/list")).tools.map((t: any) => t.name)).toEqual(["recommend_skills", "read_skill", "publish_skill", "unpublish_skill"]);
     const large = await publish({ files: files("big", "x".repeat(200_000)) });
     expect([large.status, large.headers.get("WWW-Authenticate")]).toEqual([401, expect.stringContaining('scope="skills"')]);
     for (const token of ["not-a-token", `${"x".repeat(600)}:b:c`, "é".repeat(300)]) expect((await send("skills/list", {}, token)).status).toBe(401);

@@ -5,7 +5,8 @@ import { createHash } from "node:crypto";
 
 import { MAX_PUBLISHED_BYTES, callPublishTool, publishTools } from "../core/publish.ts";
 import { LayeredStore, SnapshotStore } from "../core/store.ts";
-import { LISTING_LIMITS, PUBLISHER_META_KEY, Shelf, shelfPublisher, shelfStore, type Person, type ShelfStub } from "../worker/shelf.ts";
+import { PUBLISHER_META_KEY } from "../core/types.ts";
+import { LISTING_LIMITS, Shelf, shelfPublisher, shelfStore, type Person, type ShelfStub } from "../worker/shelf.ts";
 
 const audience = "members";
 const skill = (name: string, extra = "") => `---\nname: ${name}\ndescription: Does ${name}.\n${extra}---\n\n# ${name}\n`;

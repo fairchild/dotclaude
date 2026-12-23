@@ -7,7 +7,7 @@
  */
 import { DurableObject } from "cloudflare:workers";
 
-import { PublishRefused, SnapshotStore, type Publisher, type SkillStore, type StoredSkill, type Submission } from "../http.ts";
+import { PUBLISHER_META_KEY, PublishRefused, SnapshotStore, type Publisher, type SkillStore, type StoredSkill, type Submission } from "../http.ts";
 
 const MAX_SKILLS_PER_PERSON = 100;
 /**
@@ -15,7 +15,6 @@ const MAX_SKILLS_PER_PERSON = 100;
  * 32 MiB. These count characters of entry JSON, which take up to two bytes each on the way.
  */
 export const LISTING_LIMITS = { skill: 32 * 1024, person: 256 * 1024, everyone: 8 * 1024 * 1024 };
-export const PUBLISHER_META_KEY = "com.cloudcompute.skills/publisher";
 
 export interface Person { sub: string; name: string }
 type Outcome = "created" | "replaced" | "exists" | "taken" | "full" | "listing" | "crowded" | "closed";

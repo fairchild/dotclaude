@@ -10,8 +10,8 @@ import { existsSync, readdirSync, readFileSync, mkdtempSync, rmSync, statSync } 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import worker from "../worker/worker.ts";
 import { serve } from "../worker/handler.ts";
+import worker from "../worker/worker.ts";
 import { EXTENSION_ID } from "../core/types.ts";
 import { buildSnapshot } from "../worker/snapshot.ts";
 import { modernHeaders, modernRequest } from "./wire.ts";
@@ -371,14 +371,32 @@ describe("posthog emission", () => {
   });
 });
 
+describe("tools without a sign-in", () => {
+  test("anyone can find and open a skill, and usage names the skill opened but never the task", async () => {
+    expect((await rpc("tools/list")).result.tools.map((tool: any) => tool.name)).toEqual(["recommend_skills", "read_skill"]);
+    const ask = async (name: string, args: object) => {
+      const served = await serve(modernRequest(MCP, 1, "tools/call", { name, arguments: args }), env);
+      return { ...served, body: await served.response.json() as any };
+    };
+    const found = await ask("recommend_skills", { task: "split a pdf into pages" });
+    expect(found.body.result.structuredContent.skills[0].name).toBe("pdf-processing");
+    expect(JSON.stringify([found.method, found.skill, found.outcome])).not.toContain("pdf");
+    const opened = await ask("read_skill", { name: "pdf-processing" });
+    expect(opened.body.result.content[0].text).toBe(readFileSync(join(FIXTURES, "pdf-processing", "SKILL.md"), "utf8"));
+    expect(opened.skill).toBe("pdf-processing");
+    for (const name of ["bound-skill", "a members' skill", "x".repeat(5000)]) {
+      expect(await ask("read_skill", { name })).toMatchObject({ skill: "", outcome: "error:tool", body: { result: { isError: true } } });
+    }
+    expect((await ask("publish_skill", { files: [] })).body.error.code).toBe(-32602);
+  });
+});
+
 describe("publishing", () => {
   test("is absent until it is configured, even with the storage already deployed", async () => {
     const unconfigured = { ...env, SHELF: {}, PUBLIC_ORIGIN: "https://skills.example", AUTH_ORIGIN: "https://auth.example", AUTH_CLIENT_ID: "" };
-    for (const method of ["tools/list", "tools/call"]) {
-      const response = await send(method, { name: "publish_skill", arguments: {} }, { Authorization: "Bearer junk" }, unconfigured);
-      expect((await response.json() as any).error.code).toBe(-32601);
-    }
-    expect((await (await send("server/discover", {}, {}, unconfigured)).json() as any).result.capabilities.tools).toBeUndefined();
+    const ask = async (method: string, params = {}) => (await send(method, params, { Authorization: "Bearer junk" }, unconfigured)).json() as any;
+    expect((await ask("tools/list")).result.tools.map((tool: any) => tool.name)).toEqual(["recommend_skills", "read_skill"]);
+    expect((await ask("tools/call", { name: "publish_skill", arguments: {} })).error.code).toBe(-32602);
     for (const path of ["/oauth/authorize", "/oauth/callback", "/oauth/register", "/.well-known/oauth-protected-resource", "/.well-known/oauth-authorization-server"]) {
       expect((await worker.fetch(new Request(`https://skills.example${path}`), unconfigured as never)).status).toBe(404);
     }
