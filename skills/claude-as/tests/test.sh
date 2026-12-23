@@ -39,6 +39,13 @@ settings="$HOME/.claude-work/settings.local.json"
 expect "settings merge deny" "$(jq -c .permissions.deny "$settings")" '["Artifact","Shared"]'
 expect "settings env" "$(jq -c '.env | {WORK, CLAUDE_PROFILE}' "$settings")" '{"WORK":"1","CLAUDE_PROFILE":"work"}'
 
+expect "remote-control server" "$("$script" work remote-control --name x)" "args=remote-control --settings $settings --name x account"
+expect "remote-control alias" "$("$script" work rc)" "args=rc --settings $settings account"
+expect "remote-control session" "$("$script" work --remote-control x)" "args=--settings $settings --remote-control x account"
+expect "plain remote-control" "$("$script" -- remote-control)" "args=remote-control account"
+inode="$(ls -i "$settings")"; "$script" work --link-only >/dev/null
+expect "unchanged settings stay put" "$(ls -i "$settings")" "$inode"
+
 expect "default profile" "$(CLAUDE_AS_PROFILE=work "$script" -p hi)" "profile=work args=--settings"
 expect "no default → plain" "$(CLAUDE_CONFIG_DIR="$HOME/.claude-work" CLAUDE_PROFILE=work "$script" -p hi)" "dir= profile= args=-p hi"
 expect "-- ends the name" "$("$script" -- "a task")" "args=a task"
