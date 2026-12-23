@@ -59,6 +59,64 @@ historical package retention is not provided.
 For HTTP download routes, supported formats, and `Accept` negotiation, see
 [Skill HTTP downloads](worker/HTTP.md).
 
+## Publishing
+
+Someone connected to the hosted server can publish a skill by asking their
+agent to. The server offers two tools:
+
+- `publish_skill` takes every file in the skill. The `name` in SKILL.md's
+  frontmatter becomes the skill's name, which belongs to whoever publishes it
+  first. Updating a skill needs `replace: true`, and replaces all of its files.
+- `unpublish_skill` removes a skill you published, permanently.
+
+Reading stays anonymous. The first call to either tool answers `401`, which a
+client such as Claude turns into a cloudcompute.com sign-in, and then retries.
+From then on that client also lists what other people have published. Those
+skills are served over MCP to signed-in callers only, and never on the website,
+in `manifest.json` or as downloads. Each names its publisher in
+`_meta["com.cloudcompute.skills/publisher"]`. Nobody reviews a published skill,
+so read it before letting an agent use it.
+
+A skill can have 100 files and 1 MiB in total, and a person 100 skills. Every
+signed-in listing carries each skill's frontmatter and file paths, so those have
+limits of their own, per skill, per person and overall. Hidden
+files, unsafe paths, machine-bound skills and names the reviewed library already
+uses are refused.
+
+### Turning it on
+
+Until these two values exist the server is read-only, with no tools and no
+sign-in.
+
+1. Register an OAuth client at auth.cloudcompute.com: public, using PKCE, with
+   the callback `https://skills.cloudcompute.com/oauth/callback` and no API
+   resources. It needs only the `openid` and `profile` scopes, and has no secret.
+
+2. Create the store for sign-in grants, which prints its ID:
+
+   ```sh
+   cd mcp && ./node_modules/.bin/wrangler kv namespace create skills-oauth
+   ```
+
+3. In `worker/wrangler.toml`, set `AUTH_CLIENT_ID` and add the namespace, then
+   raise the package version and merge:
+
+   ```toml
+   [[kv_namespaces]]
+   binding = "OAUTH_KV"
+   id = "<namespace id>"
+   ```
+
+To turn it off again, empty `AUTH_CLIENT_ID`; published skills are kept. To
+remove someone else's skill, delete its rows from the `skills` and `files`
+tables of the `Shelf` Durable Object in Cloudflare's Data Studio. A sign-in lasts
+30 days, so closing a cloudcompute.com account ends its publishing within that
+time, not at once.
+
+How the pieces fit: `core/publish.ts` checks what was submitted,
+`worker/shelf.ts` keeps it, and `worker/signin.ts` is the OAuth server that
+clients talk to, which sends people to auth.cloudcompute.com to sign in.
+
 ## Install a GitHub candidate
 
 Download the `.tgz` from a published `skill-server-v<VERSION>` GitHub prerelease,
@@ -317,6 +375,7 @@ Cache fields (`ttlMs`, `cacheScope`, SEP-2549) on every cacheable result:
 | Binding | `ttlMs` | `cacheScope` | Why |
 | --- | --- | --- | --- |
 | Hosted snapshot (Worker, `cli.ts serve`) | `300000` | `public` | A snapshot is immutable per deployment and the same for every client |
+| Hosted, signed-in caller | `0` | `private` | The list includes what members published |
 | stdio (live directory) | `0` | `private` | Files can change between calls |
 
 `skills/get` always answers `0`/`private` on both bindings: it is the refresh
@@ -334,10 +393,11 @@ binding as is.
 | `resources/directory/read` | `directoryRead: true` (optional) | stdio, stateless HTTP | Cursor, 200 children/page | Manifest-derived only, no live `readdir` | `-32602` for an unknown or non-directory URI; cache fields |
 | `resources/list` | base `resources` capability | stdio, stateless HTTP | Cursor, 200 entries/page | Same per-skill limits | Flattened across every served skill; a `SKILL.md` is named for its skill |
 | `resources/read` | base `resources` capability | stdio, stateless HTTP | None | 16 MiB per skill (scan time) | Text/blob split by extension; `-32602` for an unknown resource (requested URI in `error.data.uri`) or a directory read attempted here |
+| `tools/list`, `tools/call` | `tools`, only where [publishing](#publishing) is on | stateless HTTP | None | 100 files, 1 MiB total | `publish_skill` and `unpublish_skill`; `401` without a sign-in |
 | `server/discover` | none | stdio, stateless HTTP | None | None | Answered by the SDK from the declared capabilities |
 
 Every method over the stateless HTTP binding shares one 64 KiB cap on the
-streamed POST body; oversized requests receive 413 before dispatch.
+streamed POST body, or 3 MiB for a signed-in caller; oversized requests receive 413 before dispatch.
 
 Not implemented: `subscriptions/listen` and resource change notifications
 (the server declares a bare `resources: {}` capability; a deploy or restart
@@ -346,8 +406,8 @@ skills (the wire type is defined but no store here produces one), nested
 skills as separate `skills/list` entries (a nested `SKILL.md` is served as an
 ordinary supporting file of its enclosing skill), `_meta` on individual
 skill resources, and any URI scheme other than `skill://`. The stateless HTTP
-binding also has no SSE stream, no sessions, and no authentication: a
-non-`POST` request to `/mcp` gets a plain `405` with `Allow: POST`.
+binding also has no SSE stream and no sessions, and only
+[publishing](#publishing) is authenticated: a non-`POST` request to `/mcp` gets a plain `405` with `Allow: POST`.
 
 **Upstream conformance.** The
 [MCP conformance suite](https://github.com/modelcontextprotocol/conformance)

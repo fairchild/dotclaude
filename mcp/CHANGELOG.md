@@ -12,6 +12,29 @@ tarball as the `skill-server-v<version>` GitHub release, so the newest
 
 ## [Unreleased]
 
+## [0.1.0-rc.4] - 2026-12-23
+
+Signed-in people can publish skills through a connected MCP client, once the
+operator turns publishing on.
+
+### Added
+
+- Two tools, `publish_skill` and `unpublish_skill`. A skill is up to 1 MiB, its
+  name belongs to whoever publishes it first, and only that person can replace
+  or remove it.
+- The hosted service can offer them with cloudcompute.com sign-in. Reading stays
+  anonymous; a client is asked to sign in only when it publishes. Published
+  skills are listed to signed-in callers over MCP, with the publisher's name in
+  `_meta["com.cloudcompute.skills/publisher"]`, and never on the website.
+- Package hosts can offer the same tools: `createSkillsServer(store, {
+  publishing })` takes a `Publisher`, and `serve(request, env, publishing)` a
+  sign-in challenge and the signed-in member.
+
+### Changed
+
+- `source.json`'s `identity` also covers the Worker's storage and sign-in files
+  and the two dependencies they use.
+
 ## [0.1.0-rc.3] - 2026-11-28
 
 The release now names every dependency version that serves.
@@ -126,7 +149,8 @@ first release candidate. It served MCP protocol revisions up to 2025-11-25.
 - A Node CLI and importable modules, built and released through GitHub with
   attested artifacts.
 
-[Unreleased]: https://github.com/fairchild/dotclaude/compare/skill-server-v0.1.0-rc.3...HEAD
+[Unreleased]: https://github.com/fairchild/dotclaude/compare/skill-server-v0.1.0-rc.4...HEAD
+[0.1.0-rc.4]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.4
 [0.1.0-rc.3]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.3
 [0.1.0-rc.2]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.2
 [0.1.0-rc.1]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.1

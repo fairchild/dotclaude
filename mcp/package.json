@@ -4,10 +4,12 @@
   "sideEffects": false,
   "private": true,
   "devDependencies": {
-    "typescript": "7.0.2",
+    "@cloudflare/workers-oauth-provider": "1.2.4",
     "@types/bun": "latest",
     "@types/markdown-it": "^14.2.0",
     "@types/node": "^26.4.1",
+    "jose": "6.2.18",
+    "typescript": "7.0.2",
     "wrangler": "^4.129.0"
   },
   "dependencies": {
@@ -29,7 +31,7 @@
   "engines": {
     "node": ">=22.14.0"
   },
-  "version": "0.1.0-rc.3",
+  "version": "0.1.0-rc.4",
   "description": "Independent implementation of the Skills over MCP extension",
   "license": "Apache-2.0",
   "bin": {

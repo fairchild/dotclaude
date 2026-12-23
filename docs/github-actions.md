@@ -108,9 +108,10 @@ private to prevent accidental npm publication; npm pack and tarball installs wor
 ## Releases follow deploys
 
 The newest `skill-server-v*` release is the code the hosted service runs. The
-Worker is the package tarball plus `mcp/worker/worker.ts` and
-`mcp/worker/wrangler.toml`, so `source.json`'s `identity` hashes every packed
-file's content and those two files. It hashes contents rather than gzip bytes, so
+Worker is the package tarball plus the adapter files and pinned dependencies listed
+in `mcp/scripts/worker-adapter.mjs` and `mcp/worker/wrangler.toml`, so
+`source.json`'s `identity` hashes every packed file's content, those files and the
+dependency versions. It hashes contents rather than gzip bytes, so
 a toolchain change does not move it. Skill content in the snapshot is not part of
 it, and runtime dependencies resolve from the package's ranges at install time,
 for the Worker as for any consumer.
@@ -140,6 +141,8 @@ another commit fails instead of adopting it.
 If public verification fails, inspect the failed deployment and Cloudflare version
 before retrying. A successful upload followed by a failed check can mean the new
 version is already serving. The workflow does not claim automatic rollback.
+Cloudflare refuses a rollback past the version that first added the `Shelf` Durable
+Object (0.1.0-rc.4); fix forward from there.
 Restore the previous Cloudflare version with Wrangler's rollback command, record
 its version and source commit, then rerun the public checks for that source.
 Use a new main commit or manual CI run to redeploy a corrected build. A Wrangler

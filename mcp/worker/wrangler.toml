@@ -9,7 +9,9 @@ routes = [{ pattern = "skills.cloudcompute.com", custom_domain = true }]
 workers_dev = false
 main = "worker.ts"
 compatibility_date = "2026-08-01"
-compatibility_flags = ["nodejs_compat"]
+# global_fetch_strictly_public keeps outbound fetches off private addresses, which sign-in needs
+# before it will read a client's metadata document (worker/signin.ts).
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 
 [assets]
 directory = "dist/public"
@@ -27,6 +29,20 @@ POSTHOG_HOST = "https://us.i.posthog.com"
 # This deployment names itself in `server/discover`; without the binding a server
 # announces the package name, `skill-server`.
 SERVER_NAME = "dotclaude-skills-hosted"
+# Publishing is off until AUTH_CLIENT_ID is set and an OAUTH_KV namespace is bound; until then the
+# server is read-only and has no sign-in. Turning it on: mcp/README.md, "Turning it on".
+PUBLIC_ORIGIN = "https://skills.cloudcompute.com"
+AUTH_ORIGIN = "https://auth.cloudcompute.com"
+AUTH_CLIENT_ID = ""
+
+# Skills published by signed-in people (worker/shelf.ts).
+[[durable_objects.bindings]]
+name = "SHELF"
+class_name = "Shelf"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Shelf"]
 
 [observability]
 enabled = true

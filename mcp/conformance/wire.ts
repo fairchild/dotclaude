@@ -15,6 +15,7 @@ export function modernHeaders(method: string, params: Record<string, unknown> = 
     "MCP-Protocol-Version": MODERN,
     "Mcp-Method": method,
     ...(method === "resources/read" && typeof params.uri === "string" ? { "Mcp-Name": params.uri } : {}),
+    ...(method === "tools/call" && typeof params.name === "string" ? { "Mcp-Name": params.name } : {}),
   };
 }
 

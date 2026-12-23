@@ -12,6 +12,7 @@
  */
 import { ProtocolError, ProtocolErrorCode, Server, type CacheHint } from "@modelcontextprotocol/server";
 
+import { PUBLISH_TOOLS, callPublishTool, publishTools, type Publishing } from "./publish.ts";
 import type { SkillStore, StoredSkill } from "./store.ts";
 import { version } from "../version.ts";
 import {
@@ -36,6 +37,8 @@ export interface SkillsServerOptions {
    * `skills/get` is the refresh path and always answers `0`/`private`.
    */
   cache?: Required<CacheHint>;
+  /** Offer the publishing tools; omit to serve skills read-only. */
+  publishing?: Publishing;
 }
 
 const NO_CACHE: Required<CacheHint> = { ttlMs: 0, cacheScope: "private" };
@@ -86,6 +89,7 @@ function decodeCursor(cursor: string | undefined): number {
 export function createSkillsServer(store: SkillStore, options: SkillsServerOptions = {}): Server {
   const pageSize = options.pageSize ?? 50;
   const cache = options.cache ?? NO_CACHE;
+  const { publishing } = options;
 
   const served = (): StoredSkill[] =>
     options.tier ? store.skills().filter((s) => s.tier === options.tier) : store.skills();
@@ -109,9 +113,10 @@ export function createSkillsServer(store: SkillStore, options: SkillsServerOptio
     {
       capabilities: {
         resources: {},
+        ...(publishing ? { tools: {} } : {}),
         extensions: { [EXTENSION_ID]: { directoryRead: true } },
       },
-      cacheHints: { "resources/list": cache, "resources/read": cache, "server/discover": cache },
+      cacheHints: { "resources/list": cache, "resources/read": cache, "server/discover": cache, "tools/list": cache },
     },
   );
 
@@ -213,6 +218,16 @@ export function createSkillsServer(store: SkillStore, options: SkillsServerOptio
     const next = start + page.length < sorted.length ? encodeCursor(start + page.length) : undefined;
     return { resources: page, ...(next ? { nextCursor: next } : {}), ...cache };
   });
+
+  if (publishing) {
+    server.setRequestHandler("tools/list", () => ({ tools: publishTools(publishing) }));
+    server.setRequestHandler("tools/call", ({ params }) => {
+      if (!PUBLISH_TOOLS.has(params.name)) {
+        throw new ProtocolError(ProtocolErrorCode.InvalidParams, `unknown tool: ${clip(params.name)}`);
+      }
+      return callPublishTool(params.name, params.arguments, publishing);
+    });
+  }
 
   return server;
 }

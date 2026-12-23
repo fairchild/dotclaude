@@ -1,6 +1,10 @@
-import { handleRequest, serve, type Env as BaseEnv, type Served } from "./handler.ts";
+import { LayeredStore, discardBody, handleRequest, serve, type Env as BaseEnv, type HostedPublishing, type Served } from "../http.ts";
+import { shelfPublisher, shelfStore, type Person } from "./shelf.ts";
+import { SignIn, type SignInEnv } from "./signin.ts";
 
-interface Env extends BaseEnv {
+export { Shelf } from "./shelf.ts";
+
+interface Env extends BaseEnv, SignInEnv {
   METRICS?: { writeDataPoint(point: { blobs?: string[]; doubles?: number[]; indexes?: string[] }): void };
   POSTHOG_API_KEY?: string;
   POSTHOG_HOST?: string;
@@ -79,15 +83,44 @@ function robots(request: Request, url: URL): Response {
   return new Response(request.method === "HEAD" ? null : body, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }
 
+const AUDIENCE = "everyone signed in with a cloudcompute.com account, but not on the public website";
+
+function publishing(signIn: SignIn, person: Person | undefined): HostedPublishing {
+  const offer = { audience: AUDIENCE, challenge: () => signIn.challenge() };
+  if (!person) return offer;
+  const shelf = signIn.shelf();
+  return {
+    ...offer,
+    member: {
+      store: async (library) => new LayeredStore([library, await shelfStore(shelf)]),
+      publisher: (library) => shelfPublisher(shelf, person, (name) => library.skills().some(({ entry }) => entry.frontmatter.name === name)),
+    },
+  };
+}
+
+/** An expired token is challenged on any method, reads included, so the client refreshes instead of losing members' skills. */
+async function serveMcp(request: Request, env: Env, signIn: SignIn | undefined): Promise<Served> {
+  if (!signIn) return serve(request, env);
+  const person = await signIn.person(request);
+  if (person === null) {
+    await discardBody(request);
+    return { response: signIn.challenge(), method: "<rejected>", skill: "", outcome: "http:401", responseBytes: 0 };
+  }
+  return serve(request, env, publishing(signIn, person));
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/robots.txt") return transportSecurity(url, robots(request, url));
+    const signIn = SignIn.from(env);
     if (url.pathname !== "/mcp") {
+      const signInPage = await signIn?.route(request, ctx ?? { waitUntil() {} });
+      if (signInPage) return transportSecurity(url, signInPage);
       return transportSecurity(url, await handleRequest(request, env));
     }
     const started = Date.now();
-    const served = await serve(request, env);
+    const served = await serveMcp(request, env, signIn);
     const latencyMs = Date.now() - started;
     record(env, request, served, latencyMs);
     emitPosthog(env, ctx, request, served, latencyMs);
