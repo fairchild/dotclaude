@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 
 import { MAX_PUBLISHED_BYTES, callPublishTool, publishTools } from "../core/publish.ts";
 import { LayeredStore, SnapshotStore } from "../core/store.ts";
-import { PUBLISHER_META_KEY, Shelf, shelfPublisher, shelfStore, type Person, type ShelfStub } from "../worker/shelf.ts";
+import { LISTING_LIMITS, PUBLISHER_META_KEY, Shelf, shelfPublisher, shelfStore, type Person, type ShelfStub } from "../worker/shelf.ts";
 
 const audience = "members";
 const skill = (name: string, extra = "") => `---\nname: ${name}\ndescription: Does ${name}.\n${extra}---\n\n# ${name}\n`;
@@ -87,6 +87,24 @@ describe("publishing", () => {
     expect((await publish(bo, [text("SKILL.md", skill("one-more"))])).refused).toBe(false);
   });
 
+  test("what everyone publishes stays small enough to list, and an update at the limit still fits", async () => {
+    const wide = (name: string) => [text("SKILL.md", skill(name)), ...Array.from({ length: 90 }, (_, i) => text(`${"p".repeat(150)}${i}`, ""))];
+    let held = 0;
+    while (!(await publish(ada, wide(`s${held}`))).refused) held++;
+    expect(held).toBeGreaterThan(5);
+    expect((await publish(ada, wide("one-more"))).text).toContain("all the listing room one person can have");
+    expect((await publish(ada, wide("s0"), true)).refused).toBe(false);
+    expect((await publish(bo, wide("bo-skill"))).refused).toBe(false);
+
+    const { everyone } = LISTING_LIMITS;
+    try {
+      LISTING_LIMITS.everyone = LISTING_LIMITS.person;
+      expect((await publish(bo, wide("bo-second"))).text).toContain("no room for more");
+    } finally { LISTING_LIMITS.everyone = everyone; }
+    // Worst case, two bytes a character on the way out of the Durable Object.
+    expect(2 * everyone).toBeLessThan(32 * 1024 * 1024);
+  });
+
   const main = text("SKILL.md", skill("x"));
   test.each([
     ["no SKILL.md", [text("README.md", "hi")], "SKILL.md is missing"],
@@ -105,6 +123,9 @@ describe("publishing", () => {
     ["oversized frontmatter", [text("SKILL.md", skill("x", `note: ${"x".repeat(9000)}\n`))], "larger than 8 KiB"],
     ["frontmatter that contains itself", [text("SKILL.md", skill("x", "metadata: &m\n  self: *m\n"))], "expand too far"],
     ["aliases that multiply", [text("SKILL.md", skill("x", `a: &a [${"xxxxxxxx,".repeat(90)}]\nb: &b [${"*a,".repeat(9)}]\nc: [${"*b,".repeat(9)}]\n`))], "frontmatter"],
+    ["half a character in a path", [main, text("\ud800.md", "x")], "Unsafe or hidden path"],
+    ["half a character in the frontmatter", [text("SKILL.md", skill("x", 'note: "\\ud800"\n'))], "invalid characters"],
+    ["a file list too long to put in every listing", [main, ...Array.from({ length: 99 }, (_, i) => text(`${"é".repeat(250)}${i}`, ""))], "too much room"],
     ["more than 100 files", [main, ...Array.from({ length: 100 }, (_, i) => text(`f${i}`, ""))], "Invalid arguments"],
     ["no files", [], "Invalid arguments"],
   ])("refuses %s and stores nothing", async (_, files, reason) => {

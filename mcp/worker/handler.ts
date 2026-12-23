@@ -40,7 +40,7 @@ const MAX_MEMBER_BODY_BYTES = 3 * 1024 * 1024;
 
 /** A signed-in caller: what they can read beyond the snapshot, and how they publish. */
 export interface Member {
-  publisher: Publisher;
+  publisher(library: SkillStore): Publisher;
   store(library: SkillStore): Promise<SkillStore>;
 }
 
@@ -51,6 +51,10 @@ export interface HostedPublishing {
   /** The 401 that starts a client's sign-in; it has to be the HTTP response, not a tool result. */
   challenge(): Response;
 }
+
+/** Requests that never read a skill, so they work without fetching what members published. */
+const libraryOnly = (method: string, tool: unknown) =>
+  method === "server/discover" || method === "tools/list" || (method === "tools/call" && PUBLISH_TOOLS.has(String(tool)));
 
 /** One SDK handler per assets binding and announced name; it serves 2026-07-28 and rejects anything older. */
 const handlers = new WeakMap<Env["ASSETS"], Map<string, McpHttpHandler>>();
@@ -70,7 +74,7 @@ function handlerFor(env: Env, publishing?: HostedPublishing): McpHttpHandler {
         // One person's view travels with their request, so it is never shared and never marked cacheable.
         const member = authInfo?.extra?.member as Member | undefined;
         return member && audience
-          ? createSkillsServer(await member.store(library), { name, publishing: { audience, publisher: member.publisher } })
+          ? createSkillsServer(authInfo?.extra?.libraryOnly ? library : await member.store(library), { name, publishing: { audience, publisher: member.publisher(library) } })
           : createSkillsServer(library, { name, cache: SNAPSHOT_CACHE, ...(audience ? { publishing: { audience } } : {}) });
       },
       // readBody has already held anonymous callers to their smaller limit.
@@ -202,11 +206,11 @@ export async function serve(request: Request, env: Env, publishing?: HostedPubli
 
   try {
     // Usage metrics name public skills only; what members publish stays out of them.
-    const skill = publishing?.member && (await loadStore(env.ASSETS)).skills().every((s) => s.entry.frontmatter.name !== named) ? "" : named;
+    const skill = publishing && (await loadStore(env.ASSETS)).skills().every((s) => s.entry.frontmatter.name !== named) ? "" : named;
     // The gates above already bounded, read and parsed the body, so the SDK takes it as parsed.
     const answer = await withTimeout(handlerFor(env, publishing).fetch(request, {
       parsedBody: parsed,
-      ...(publishing?.member ? { authInfo: { token: "", clientId: "", scopes: [], extra: { member: publishing.member } } } : {}),
+      ...(publishing?.member ? { authInfo: { token: "", clientId: "", scopes: [], extra: { member: publishing.member, libraryOnly: libraryOnly(method, params?.name) } } } : {}),
     }));
     const text = await answer.text();
     let reply: unknown = null;
