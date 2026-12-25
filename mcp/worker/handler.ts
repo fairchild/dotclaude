@@ -3,6 +3,7 @@ import { createMcpHandler, type CacheHint, type McpHttpHandler } from "@modelcon
 import { createSkillsServer } from "../core/server.ts";
 import { PUBLISH_TOOLS, type Publisher } from "../core/publish.ts";
 import { SnapshotStore, type SkillStore, type StoredSkill } from "../core/store.ts";
+import { withTimeout } from "../core/timeout.ts";
 import { parseSkillUri } from "../core/types.ts";
 import { serveHttp } from "./http.ts";
 import { negotiate } from "./accept.ts";
@@ -116,11 +117,11 @@ function outcomeOf(reply: unknown): string {
   return result?.isError === true ? "error:tool" : "ok";
 }
 
-async function readBody(request: Request, limit: number): Promise<Uint8Array | "too-large" | "unreadable"> {
+/** Passes an upload along chunk by chunk and answers its size, or why it could not be read. */
+async function drain(request: Request, limit: number, take: (chunk: Uint8Array) => void): Promise<number | "too-large" | "unreadable"> {
   const declared = Number(request.headers.get("content-length") ?? 0);
   if (!Number.isFinite(declared) || declared < 0 || declared > limit) return "too-large";
   const reader = request.body?.getReader();
-  const chunks: Uint8Array[] = [];
   let size = 0;
   if (reader) {
     try {
@@ -132,11 +133,18 @@ async function readBody(request: Request, limit: number): Promise<Uint8Array | "
           void reader.cancel().catch(() => {});
           return "too-large";
         }
-        chunks.push(value);
+        take(value);
       }
     } catch { return "unreadable"; }
     finally { reader.releaseLock(); }
   }
+  return size;
+}
+
+async function readBody(request: Request, limit: number): Promise<Uint8Array | "too-large" | "unreadable"> {
+  const chunks: Uint8Array[] = [];
+  const size = await drain(request, limit, (chunk) => chunks.push(chunk));
+  if (typeof size === "string") return size;
   const bytes = new Uint8Array(size);
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
@@ -145,15 +153,7 @@ async function readBody(request: Request, limit: number): Promise<Uint8Array | "
 
 /** Read an upload before refusing it: a runtime or proxy may drop the connection over one left unread. */
 export async function discardBody(request: Request): Promise<void> {
-  await readBody(request, MAX_MEMBER_BODY_BYTES);
-}
-
-function withTimeout<T>(work: Promise<T>): Promise<T> {
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  return Promise.race([
-    work,
-    new Promise<never>((_, reject) => (timeout = setTimeout(() => reject(new Error("handler timeout")), 10_000))),
-  ]).finally(() => clearTimeout(timeout));
+  await drain(request, MAX_MEMBER_BODY_BYTES, () => {});
 }
 
 export async function serve(request: Request, env: Env, publishing?: HostedPublishing): Promise<Served> {
@@ -214,7 +214,7 @@ export async function serve(request: Request, env: Env, publishing?: HostedPubli
     const answer = await withTimeout(handlerFor(env, publishing).fetch(request, {
       parsedBody: parsed,
       ...(publishing?.member ? { authInfo: { token: "", clientId: "", scopes: [], extra: { member: publishing.member, libraryOnly: libraryOnly(method, params?.name) } } } : {}),
-    }));
+    }), 10_000, "handler timeout");
     const text = await answer.text();
     let reply: unknown = null;
     try { reply = text ? JSON.parse(text) : null; } catch {}

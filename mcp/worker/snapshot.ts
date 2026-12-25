@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { directoryMarkdown, escapeHtml, renderFilePage, renderSkillPage, validateSkillName, type Download } from "./skill-page.ts";
 
+import { digestOf } from "../core/entry.ts";
 import { inside, readSkillFile } from "../core/files.ts";
 import { scanCatalog } from "../core/manifest.ts";
 
@@ -68,7 +69,7 @@ try {
       const target = join(publicDir, "skills", name, rel);
       mkdirSync(join(target, ".."), { recursive: true });
       const { bytes, mode } = readSkillFile(skill.dir, rel);
-      if (bytes.length !== resource.size || `sha256:${createHash("sha256").update(bytes).digest("hex")}` !== resource.digest) throw new Error(`source changed during build: ${name}/${rel}`);
+      if (bytes.length !== resource.size || digestOf(bytes) !== resource.digest) throw new Error(`source changed during build: ${name}/${rel}`);
       writeFileSync(target, bytes, { mode });
       chmodSync(target, mode);
     }
