@@ -58,15 +58,17 @@ function words(text: string): Word[] {
 const positive = (description: string) =>
   description.split(/(?<=[.!?;])\s+/).filter((s) => !/^(?:not\b|do not\b|don't\b|never\b|skip\b)/i.test(s)).join(" ");
 
-/** Each entry's words, kept while the entry lives: every ranker reads them, and a snapshot's entries outlast the request. */
-const tokenised = new WeakMap<SkillEntry, { name: Word[]; body: Word[] }>();
-function wordsOf(entry: SkillEntry): { name: Word[]; body: Word[] } {
-  let found = tokenised.get(entry);
-  if (!found) {
-    const { name, description } = entry.frontmatter;
-    tokenised.set(entry, (found = { name: words(name), body: words(positive(description)) }));
-  }
-  return found;
+interface EntryWords { name: Word[]; body: Word[] }
+
+/** Rankers share an entry's words until the store changes either source string, even in place. */
+const tokenised = new WeakMap<SkillEntry, { name: string; description: string; tokens: EntryWords }>();
+function wordsOf(entry: SkillEntry): EntryWords {
+  const { name, description } = entry.frontmatter;
+  const cached = tokenised.get(entry);
+  if (cached && cached.name === name && cached.description === description) return cached.tokens;
+  const tokens = { name: words(name), body: words(positive(description)) };
+  tokenised.set(entry, { name, description, tokens });
+  return tokens;
 }
 
 /** Verbs that fit any task. "Fix" alone doesn't make a bike repair a job for a skill that fixes builds. */
@@ -160,7 +162,8 @@ const share = (n: unknown) => typeof n === "number" ? Math.min(1, Math.max(0, n 
 /** One ranker's best match for each skill, scaled by its trust. Rejects if the ranker fails, answers badly or is late. */
 async function judge(ranker: Ranker, task: string, skills: readonly StoredSkill[]): Promise<Map<string, Match>> {
   const best = new Map<string, Match>();
-  for (const { name, score, reason } of await withTimeout(Promise.resolve(ranker.rank(task, skills)), RANKER_DEADLINE_MS, "too slow")) {
+  const matches = await withTimeout(() => ranker.rank(task, skills), RANKER_DEADLINE_MS, "too slow");
+  for (const { name, score, reason } of matches) {
     const scaled = share(ranker.trust) * share(score);
     if (scaled > (best.get(name)?.score ?? 0)) best.set(name, { name, score: scaled, ...(reason ? { reason } : {}) });
   }

@@ -211,7 +211,7 @@ export async function serve(request: Request, env: Env, publishing?: HostedPubli
     // Usage metrics name public skills only: not what members publish, and not whatever else a caller typed.
     const skill = named && (await loadStore(env.ASSETS)).skills().some((s) => s.entry.frontmatter.name === named) ? named : "";
     // The gates above already bounded, read and parsed the body, so the SDK takes it as parsed.
-    const answer = await withTimeout(handlerFor(env, publishing).fetch(request, {
+    const answer = await withTimeout(() => handlerFor(env, publishing).fetch(request, {
       parsedBody: parsed,
       ...(publishing?.member ? { authInfo: { token: "", clientId: "", scopes: [], extra: { member: publishing.member, libraryOnly: libraryOnly(method, params?.name) } } } : {}),
     }), 10_000, "handler timeout");

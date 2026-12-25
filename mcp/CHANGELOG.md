@@ -16,8 +16,8 @@ tarball as the `skill-server-v<version>` GitHub release, so the newest
 
 ### Changed
 
-- `recommend_skills` reads each skill's name and description once instead of
-  twice on every call, so repeated calls answer faster. Its answers are the same.
+- `recommend_skills` reuses each skill's words until its name or description
+  changes, so repeated calls answer faster. Its answers are the same.
 - An upload refused for want of a sign-in is read without being held in memory.
 
 ## [0.1.0-rc.6] - 2026-12-23
