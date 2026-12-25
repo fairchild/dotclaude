@@ -117,6 +117,7 @@ Claude loads these when the task matches the description.
 | Skill | Domain | Why experimental |
 |---|---|---|
 | `arc-handoff` | Hand off an arc of work on its tracking issue, or pick up an arc another session left. | Generalised from a handoff skill in the user's other repositories; no eval yet. |
+| `budgeted-prototype` | Prototype a new idea inside a small token budget, then forecast the larger build from what the prototype taught and… | Written alongside one prototype run this way by hand; the skill itself has not been run and has no eval. |
 | `claude-as` | Run Claude Code under a different account with claude-as profiles. | New in this form: the profile layering has run on one machine with two accounts; side-agent launches are tested headless only. |
 | `cloudflare-workers-deploy` | Set up a new app's first Cloudflare Worker deployment. | The bootstrap workflow still needs validation across project types and Cloudflare accounts. |
 | `codex-cli` | Run Codex CLI for code review or implementation, select the current model, and capture the model and session that… | Consolidates existing Codex CLI recipes and replaces the codex-review command; command syntax is checked locally, but the consolidated workflow has no skill eval yet. |
