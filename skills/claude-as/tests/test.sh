@@ -92,6 +92,23 @@ mkdir -p "$HOME/realbin" && echo '# mine' > "$HOME/realbin/claude-as"
 expect "install refuses a real file" "$(status "$script" --install "$HOME/realbin")" "1"
 expect "install leaves it" "$(cat "$HOME/realbin/claude-as")" "# mine"
 
+printf '#!/usr/bin/env bash\nprintf "work=%%s chrome=%%s args=%%s\\n" "${WORK-unset}" "${CLAUDE_CHROME_PROFILE-unset}" "$*"\n' > "$tmp/bin/claude"
+expect "profile env is exported" "$("$script" work -p hi)" "work=1 chrome=work args=--settings"
+expect "remote-control server inherits the profile env" "$("$script" work remote-control)" "work=1 chrome=work args=remote-control --settings"
+mkdir -p "$CLAUDE_PROFILES/envonly" && echo '{"env": {"WORK": "2"}}' > "$CLAUDE_PROFILES/envonly/settings.json"
+rm "$HOME/.claude/settings.local.json"
+expect "env-only profile: remote-control without --settings" "$("$script" envonly remote-control)" "work=2 chrome=envonly args=remote-control"
+refute "env-only profile: no --settings" "$("$script" envonly remote-control)" "--settings"
+inode() { ls -i "$HOME/.claude-envonly/settings.local.json" | awk '{print $1}'; }
+before="$(inode)"; "$script" envonly --link-only >/dev/null
+expect "unchanged settings file is left in place" "$(inode)" "$before"
+env_out="$("$script" envonly --env)"
+expect "--env sets the config dir" "$env_out" "export CLAUDE_CONFIG_DIR=$HOME/.claude-envonly"
+expect "--env exports the profile env" "$env_out" "export WORK=2"
+expect "--env exports the profile name" "$env_out" "export CLAUDE_PROFILE=envonly"
+expect "--env evals into plain claude" "$(eval "$env_out"; claude -p hi)" "work=2 chrome=envonly args=-p hi"
+expect "--env with no profile unsets" "$("$script" --env)" "unset CLAUDE_CONFIG_DIR"
+
 expect "link-only needs a name" "$(status "$script" --link-only)" "2"
 expect "bad name" "$(status "$script" 'no/slash')" "2"
 
