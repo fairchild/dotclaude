@@ -1,12 +1,12 @@
 {
   "name": "skill-server",
-  "version": "0.1.0-rc.6",
+  "version": "0.1.0-rc.7",
   "lockfileVersion": 3,
   "requires": true,
   "packages": {
     "": {
       "name": "skill-server",
-      "version": "0.1.0-rc.6",
+      "version": "0.1.0-rc.7",
       "dependencies": {
         "@modelcontextprotocol/client": "2.4.0",
         "@modelcontextprotocol/server": "2.4.0",

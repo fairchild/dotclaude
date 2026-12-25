@@ -6,12 +6,12 @@
  * arguments into a complete, digest-bearing skill entry. Where it is kept, and
  * who may write it, belong to the Publisher the host supplies.
  */
-import { createHash } from "node:crypto";
 import type { CallToolResult, Tool } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
-import { checkFrontmatter, skillEntry } from "./entry.ts";
-import { type SkillEntry, skillUri } from "./types.ts";
+import { checkFrontmatter, isSkillName, skillEntry, skillResource } from "./entry.ts";
+import { invalidArguments, refuse, say, toolSchema } from "./tool.ts";
+import type { SkillEntry } from "./types.ts";
 
 /** Tool arguments are written out by a model, so this sits far below the extension's 16 MiB. */
 export const MAX_PUBLISHED_BYTES = 1024 * 1024;
@@ -53,7 +53,8 @@ const UnpublishArguments = z.strictObject({
   name: z.string().describe("The name of a skill you published."),
 });
 
-const inputSchema = (schema: z.ZodType) => z.toJSONSchema(schema, { io: "input" }) as Tool["inputSchema"];
+const publishSchema = toolSchema(PublishArguments, "input");
+const unpublishSchema = toolSchema(UnpublishArguments, "input");
 
 export const PUBLISH_TOOLS: ReadonlySet<string> = new Set(["publish_skill", "unpublish_skill"]);
 
@@ -64,14 +65,14 @@ export function publishTools({ audience }: Publishing): Tool[] {
       title: "Publish a skill",
       description: `Publish an agent skill to this library, or update one you published. Published skills are visible to ${audience}. ` +
         "Send every file with its full content, and leave out secrets and private data. Confirm with the user before publishing.",
-      inputSchema: inputSchema(PublishArguments),
+      inputSchema: publishSchema,
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     },
     {
       name: "unpublish_skill",
       title: "Unpublish a skill",
       description: "Permanently remove a skill you published from this library. Copies people installed are not affected.",
-      inputSchema: inputSchema(UnpublishArguments),
+      inputSchema: unpublishSchema,
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     },
   ];
@@ -137,31 +138,26 @@ export function readSubmission(files: z.infer<typeof PublishArguments>["files"])
   if (source.indexOf("\n---", 3) > MAX_FRONTMATTER_CHARS) throw new PublishRefused("The SKILL.md frontmatter is larger than 8 KiB.");
   const checked = checkFrontmatter(source);
   if ("reason" in checked) throw new PublishRefused(`${checked.reason}.`);
+  if (!isSkillName(checked.frontmatter.name)) throw new PublishRefused("unsafe skill name.");
   if (!plainData(checked.frontmatter)) throw new PublishRefused("The SKILL.md frontmatter has invalid characters, nests too deeply, or uses YAML aliases that expand too far.");
   const { name, description } = checked.frontmatter;
   if (name.length > 64) throw new PublishRefused("The skill name is longer than 64 characters.");
   if (!description.trim() || description.length > 1024) throw new PublishRefused("The description must be 1 to 1024 characters.");
 
-  const { entry, tier } = skillEntry(name, checked.frontmatter, decoded.map(({ path, bytes }) => ({
-    uri: skillUri(name, path),
-    digest: `sha256:${createHash("sha256").update(bytes).digest("hex")}`,
-    size: bytes.length,
-  })));
+  const { entry, tier } = skillEntry(checked.frontmatter, decoded.map(({ path, bytes }) => skillResource(name, path, bytes)));
   if (tier !== "portable") throw new PublishRefused("This skill is marked machine-bound, so it can't be shared from here.");
   return { name, entry, files: decoded };
 }
 
-const say = (text: string, isError = false): CallToolResult => ({ content: [{ type: "text", text }], ...(isError ? { isError } : {}) });
-
 function parse<T>(schema: z.ZodType<T>, input: unknown): T {
   const result = schema.safeParse(input);
-  if (!result.success) throw new PublishRefused(`Invalid arguments. ${z.prettifyError(result.error).slice(0, 1000)}`);
+  if (!result.success) throw new PublishRefused(invalidArguments(result.error));
   return result.data;
 }
 
 /** Refusals come back as tool errors the model can read and correct; anything else is a server fault. */
 export async function callPublishTool(tool: string, input: unknown, { audience, publisher }: Publishing): Promise<CallToolResult> {
-  if (!publisher) return say("Sign in to publish skills.", true);
+  if (!publisher) return refuse("Sign in to publish skills.");
   try {
     if (tool === "unpublish_skill") {
       const { name } = parse(UnpublishArguments, input ?? {});
@@ -173,7 +169,7 @@ export async function callPublishTool(tool: string, input: unknown, { audience, 
     const outcome = await publisher.publish(submission, replace);
     return say(`${outcome === "created" ? "Published" : "Replaced"} ${submission.name} (${files.length} ${files.length === 1 ? "file" : "files"}) at ${submission.entry.uri}. It is visible to ${audience}.`);
   } catch (error) {
-    if (error instanceof PublishRefused) return say(error.message, true);
+    if (error instanceof PublishRefused) return refuse(error.message);
     throw error;
   }
 }

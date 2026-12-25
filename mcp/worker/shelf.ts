@@ -87,6 +87,15 @@ export async function shelfStore(shelf: ShelfStub): Promise<SkillStore> {
   return new SnapshotStore(await shelf.list(), (name, path) => shelf.read(name, path));
 }
 
+const REFUSALS: Record<Exclude<Outcome, "created" | "replaced">, (name: string) => string> = {
+  taken: (name) => `Someone else published a skill named ${name}. Choose another name.`,
+  exists: (name) => `You already published ${name}. Confirm with the user, then publish again with replace set to true.`,
+  full: () => `You have ${MAX_SKILLS_PER_PERSON} published skills, the most allowed. Unpublish one first.`,
+  listing: () => "The skill's frontmatter and file paths take up too much room in the listing. Use fewer files or shorter paths.",
+  crowded: () => "Your skills take up all the listing room one person can have. Unpublish one first, or use fewer files.",
+  closed: () => "The library has no room for more published skills right now.",
+};
+
 /** Publishes as one person. `reserved` names belong to the reviewed library. */
 export function shelfPublisher(shelf: ShelfStub, person: Person, reserved: (name: string) => boolean): Publisher {
   return {
@@ -94,12 +103,7 @@ export function shelfPublisher(shelf: ShelfStub, person: Person, reserved: (name
       if (reserved(name)) throw new PublishRefused(`The library already has a skill named ${name}. Choose another name.`);
       const stored: StoredSkill = { tier: "portable", entry: { ...entry, _meta: { ...entry._meta, [PUBLISHER_META_KEY]: person.name } } };
       const outcome = await shelf.publish(person.sub, stored, files, replace);
-      if (outcome === "taken") throw new PublishRefused(`Someone else published a skill named ${name}. Choose another name.`);
-      if (outcome === "exists") throw new PublishRefused(`You already published ${name}. Confirm with the user, then publish again with replace set to true.`);
-      if (outcome === "full") throw new PublishRefused(`You have ${MAX_SKILLS_PER_PERSON} published skills, the most allowed. Unpublish one first.`);
-      if (outcome === "listing") throw new PublishRefused("The skill's frontmatter and file paths take up too much room in the listing. Use fewer files or shorter paths.");
-      if (outcome === "crowded") throw new PublishRefused("Your skills take up all the listing room one person can have. Unpublish one first, or use fewer files.");
-      if (outcome === "closed") throw new PublishRefused("The library has no room for more published skills right now.");
+      if (outcome !== "created" && outcome !== "replaced") throw new PublishRefused(REFUSALS[outcome](name));
       return outcome;
     },
     async unpublish(name) {

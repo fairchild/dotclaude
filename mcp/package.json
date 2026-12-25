@@ -31,7 +31,7 @@
   "engines": {
     "node": ">=22.14.0"
   },
-  "version": "0.1.0-rc.6",
+  "version": "0.1.0-rc.7",
   "description": "Independent implementation of the Skills over MCP extension",
   "license": "Apache-2.0",
   "bin": {

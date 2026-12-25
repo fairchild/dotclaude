@@ -12,6 +12,14 @@ tarball as the `skill-server-v<version>` GitHub release, so the newest
 
 ## [Unreleased]
 
+## [0.1.0-rc.7] - 2026-12-25
+
+### Changed
+
+- `recommend_skills` reuses each skill's words until its name or description
+  changes, so repeated calls answer faster. Its answers are the same.
+- An upload refused for want of a sign-in is read without being held in memory.
+
 ## [0.1.0-rc.6] - 2026-12-23
 
 ### Changed
@@ -183,7 +191,8 @@ first release candidate. It served MCP protocol revisions up to 2025-11-25.
 - A Node CLI and importable modules, built and released through GitHub with
   attested artifacts.
 
-[Unreleased]: https://github.com/fairchild/dotclaude/compare/skill-server-v0.1.0-rc.6...HEAD
+[Unreleased]: https://github.com/fairchild/dotclaude/compare/skill-server-v0.1.0-rc.7...HEAD
+[0.1.0-rc.7]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.7
 [0.1.0-rc.6]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.6
 [0.1.0-rc.5]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.5
 [0.1.0-rc.4]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.4

@@ -1,5 +1,5 @@
 /** Which skills a task gets, over the library as the hosted service serves it, and what the two reading tools answer. */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, jest, test } from "bun:test";
 import { join } from "node:path";
 
 import { FsStore } from "../core/fs-store.ts";
@@ -37,6 +37,21 @@ describe("ranking", () => {
     expect(await recommend(task, skills, 10)).toEqual(await recommend(task, skills, 10));
   });
 
+  test("a store can update an entry's description or name in place", async () => {
+    const entry = { uri: "skill://studio/SKILL.md", frontmatter: { name: "studio", description: "Edit an image." }, resources: [] };
+    const find = (task: string) => recommend(task, [{ tier: "portable", entry }], 1);
+    expect(await find("picture")).toHaveLength(1);
+
+    entry.frontmatter.description = "Edit audio.";
+    expect(await find("image")).toEqual([]);
+    expect(await find("speech")).toHaveLength(1);
+
+    entry.frontmatter.name = "recorder";
+    entry.uri = "skill://recorder/SKILL.md";
+    expect(await find("studio")).toEqual([]);
+    expect(await find("recorder")).toMatchObject([{ name: "recorder" }]);
+  });
+
   test("what a skill says it is not for doesn't attract the task", async () => {
     const skill = (name: string, description: string) => ({ tier: "portable" as const, entry: { uri: `skill://${name}/SKILL.md`, frontmatter: { name, description }, resources: [] } });
     const found = await recommend("translate a novel", [skill("prose", "Edits essays. Not for translating a novel."), skill("polyglot", "Translates a novel.")], 5);
@@ -71,6 +86,23 @@ describe("adding a ranker", () => {
       const bad = { name: "bad", trust: 1, rank: () => answer } as unknown as Ranker;
       expect(await recommend(task, skills, 5, [bad, ...deterministicRankers])).toEqual(alone);
     }
+  });
+
+  test("a ranker's three seconds include work before its first await", async () => {
+    jest.useFakeTimers();
+    try {
+      const slow: Ranker = {
+        name: "slow", trust: 1,
+        async rank() {
+          jest.advanceTimersByTime(500);
+          await new Promise((resolve) => setTimeout(resolve, 2700));
+          return [{ name: "release", score: 1 }];
+        },
+      };
+      const result = names("x", 1, [slow]);
+      jest.advanceTimersByTime(2700);
+      expect(await result).toEqual([]);
+    } finally { jest.useRealTimers(); }
   });
 
   test("trust caps a ranker, even one that repeats itself or states no usable trust", async () => {

@@ -8,6 +8,8 @@
  * `createSkillsServer`'s `rankers`.
  */
 import type { StoredSkill } from "./store.ts";
+import { withTimeout } from "./timeout.ts";
+import type { SkillEntry } from "./types.ts";
 
 export interface Match {
   name: string;
@@ -31,7 +33,7 @@ const STOP = new Set(("a about after all am an and any are as at be been before 
   "this those through to too up us use used user using ve very via want was we were what when where which while who why will with would you your").split(" "));
 
 /** Folds the common English endings together: "merging", "merged" and "merges" become one word. */
-export function stem(word: string): string {
+function stem(word: string): string {
   if (word.length <= 3) return word;
   let w = word.replace(/ies$/, "y").replace(/(ss|sh|ch|x)es$/, "$1").replace(/([^su])s$/, "$1");
   const cut = w.replace(/(?:ing|ed|er|ers|ment|ation|ion)$/, "");
@@ -56,6 +58,19 @@ function words(text: string): Word[] {
 const positive = (description: string) =>
   description.split(/(?<=[.!?;])\s+/).filter((s) => !/^(?:not\b|do not\b|don't\b|never\b|skip\b)/i.test(s)).join(" ");
 
+interface EntryWords { name: Word[]; body: Word[] }
+
+/** Rankers share an entry's words until the store changes either source string, even in place. */
+const tokenised = new WeakMap<SkillEntry, { name: string; description: string; tokens: EntryWords }>();
+function wordsOf(entry: SkillEntry): EntryWords {
+  const { name, description } = entry.frontmatter;
+  const cached = tokenised.get(entry);
+  if (cached && cached.name === name && cached.description === description) return cached.tokens;
+  const tokens = { name: words(name), body: words(positive(description)) };
+  tokenised.set(entry, { name, description, tokens });
+  return tokens;
+}
+
 /** Verbs that fit any task. "Fix" alone doesn't make a bike repair a job for a skill that fixes builds. */
 const GENERIC = new Set("add build change check clean create draw find fix generate look make move plan run set start test work write".split(" ").map(stem));
 
@@ -68,14 +83,13 @@ const distinct = (task: string) => [...new Map(words(task).map((w) => [w.stem, w
 const list = (items: string[]) => items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 
 /** BM25F over name and description, turned into the share of the task's meaning that a skill covers. */
-export const wordRanker: Ranker = {
+const wordRanker: Ranker = {
   name: "words",
   trust: 1,
   rank(task, skills) {
     const asked = distinct(task);
     const docs = skills.map(({ entry }) => {
-      const name = words(entry.frontmatter.name.replaceAll("-", " "));
-      const body = words(positive(entry.frontmatter.description));
+      const { name, body } = wordsOf(entry);
       const counts = new Map<string, number>();
       const add = (list: Word[], weight: number) => list.forEach((w) => counts.set(w.stem, (counts.get(w.stem) ?? 0) + weight));
       add(name, 3);
@@ -111,14 +125,14 @@ const RELATED = [
 ].map((group) => new Set(group.split(" ").map(stem)));
 
 /** The word ranker's idea again, counting a word as present when the skill uses a related one. */
-export const relatedRanker: Ranker = {
+const relatedRanker: Ranker = {
   name: "related words",
   trust: 0.5,
   rank(task, skills) {
-    const docs = skills.map(({ entry }) => ({
-      name: entry.frontmatter.name,
-      stems: new Map(words(`${entry.frontmatter.name.replaceAll("-", " ")} ${positive(entry.frontmatter.description)}`).map((w) => [w.stem, w.said])),
-    }));
+    const docs = skills.map(({ entry }) => {
+      const { name, body } = wordsOf(entry);
+      return { name: entry.frontmatter.name, stems: new Map([...name, ...body].map((w) => [w.stem, w.said])) };
+    });
     const asked = distinct(task).map((w) => {
       const group = [w.stem, ...(RELATED.find((g) => g.has(w.stem)) ?? [])];
       return { ...w, group, weight: telling(w.stem, docs.filter(({ stems }) => group.some((s) => stems.has(s))).length, docs.length) };
@@ -147,16 +161,13 @@ const share = (n: unknown) => typeof n === "number" ? Math.min(1, Math.max(0, n 
 
 /** One ranker's best match for each skill, scaled by its trust. Rejects if the ranker fails, answers badly or is late. */
 async function judge(ranker: Ranker, task: string, skills: readonly StoredSkill[]): Promise<Map<string, Match>> {
-  let timer: ReturnType<typeof setTimeout>;
-  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("too slow")), RANKER_DEADLINE_MS); });
-  try {
-    const best = new Map<string, Match>();
-    for (const { name, score, reason } of await Promise.race([ranker.rank(task, skills), late])) {
-      const scaled = share(ranker.trust) * share(score);
-      if (scaled > (best.get(name)?.score ?? 0)) best.set(name, { name, score: scaled, ...(reason ? { reason } : {}) });
-    }
-    return best;
-  } finally { clearTimeout(timer!); }
+  const best = new Map<string, Match>();
+  const matches = await withTimeout(() => ranker.rank(task, skills), RANKER_DEADLINE_MS, "too slow");
+  for (const { name, score, reason } of matches) {
+    const scaled = share(ranker.trust) * share(score);
+    if (scaled > (best.get(name)?.score ?? 0)) best.set(name, { name, score: scaled, ...(reason ? { reason } : {}) });
+  }
+  return best;
 }
 
 /**

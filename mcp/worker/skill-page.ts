@@ -1,11 +1,12 @@
 import MarkdownIt from "markdown-it";
 import { createHash } from "node:crypto";
 
+import { isSkillName } from "../core/entry.ts";
+
 export const escapeHtml = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 
 export function validateSkillName(name: string): void {
-  const match = name.match(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
-  if (match?.[0] !== name) throw new Error(`unsafe skill name: ${JSON.stringify(name)}`);
+  if (!isSkillName(name)) throw new Error(`unsafe skill name: ${JSON.stringify(name)}`);
 }
 
 export interface Download { archive: string; manifest: string; digest: string }
