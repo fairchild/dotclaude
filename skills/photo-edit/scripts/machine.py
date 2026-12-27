@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import os
 import platform
+import re
 import shutil
 import socket
 import subprocess
@@ -54,12 +55,25 @@ def output(*command: str) -> str:
 
 
 def machine_name() -> str:
-    return (output("scutil", "--get", "LocalHostName") or socket.gethostname()).split(".")[0].lower()
+    return socket.gethostname().split(".")[0].lower()
+
+
+def installed(command: str) -> bool:
+    """A mise shim exists for tools that were never installed, so ask mise about those."""
+    path = shutil.which(command)
+    if path and "/mise/shims/" in path:
+        return bool(output("mise", "which", command))
+    return bool(path)
+
+
+def gpu_cores() -> str:
+    found = re.search(r'"gpu-core-count" = (\d+)', output("ioreg", "-rc", "AGXAccelerator", "-d", "1"))
+    return f", {found[1]} GPU cores" if found else ""
 
 
 def hardware() -> str:
     if platform.system() == "Darwin":
-        chip = output("sysctl", "-n", "machdep.cpu.brand_string")
+        chip = (output("sysctl", "-n", "machdep.cpu.brand_string") or "chip unknown") + gpu_cores()
         memory = int(output("sysctl", "-n", "hw.memsize") or 0)
         system = f"macOS {platform.mac_ver()[0]}"
     else:
@@ -69,7 +83,8 @@ def hardware() -> str:
         if gpu := output("nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"):
             chip += f", {gpu}"
     free = shutil.disk_usage(HOME).free
-    return f"{chip}, {memory / 2**30:.0f} GB memory, {free / 1e9:.0f} GB disk free, {system}"
+    ram = f"{memory / 2**30:.0f} GB memory" if memory else "memory unknown"
+    return f"{chip}, {ram}, {free / 1e9:.0f} GB disk free, {system}"
 
 
 def size(path: Path) -> int:
@@ -95,7 +110,7 @@ def answers(port: int) -> bool:
 
 def report() -> str:
     lines = [f"# {machine_name()}", "", f"Checked {date.today()}. {hardware()}.", ""]
-    tools = [name for name in COMMANDS if shutil.which(name)]
+    tools = [name for name in COMMANDS if installed(name)]
     apps = [app for app in APPS if any((root / f"{app}.app").exists() for root in (Path("/Applications"), HOME / "Applications"))]
     running = [f"{name} on port {port}" for name, port in SERVERS.items() if answers(port)]
     lines += [f"- Commands: {', '.join(tools) or 'none found'}", f"- Apps: {', '.join(apps) or 'none found'}"]
