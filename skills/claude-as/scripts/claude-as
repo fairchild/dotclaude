@@ -250,7 +250,11 @@ built "$dir/settings.local.json" "$tmp"
 # The session's env goes into the process environment too, not only into --settings, so whatever
 # claude starts itself (Remote Control's sessions, background agents) runs as this profile.
 settings="$dir/settings.local.json"
-session_env() { jq -j '.env // {} | to_entries[] | "\(.key)=\(.value | tostring)\u0000"' "$settings"; }
+# A key that isn't a shell name stays in --settings only; exporting it would stop the launch.
+session_env() {
+  jq -j '.env // {} | to_entries[] | select(.key | test("^[A-Za-z_][A-Za-z0-9_]*$"))
+    | "\(.key)=\(.value | tostring)\u0000"' "$settings"
+}
 if [ "${1:-}" = "--env" ]; then
   printf 'export CLAUDE_CONFIG_DIR=%q\n' "$dir"
   while IFS= read -r -d '' kv; do printf 'export %s=%q\n' "${kv%%=*}" "${kv#*=}"; done < <(session_env)
