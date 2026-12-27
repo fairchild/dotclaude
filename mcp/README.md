@@ -89,9 +89,10 @@ reads when given a `path`. It returns text files up to 256 KiB.
 ### When clients search
 
 The server sends its own `instructions`, which tell a client's model to search
-before a task and to prefer a skill that is already installed. Clients decide
-whether to show them, and may cut long ones. Pass `instructions` to write your
-own, or `""` to send none:
+before a task and to prefer a skill that is already installed. Where publishing
+is on, they also say to ask before following a skill nobody reviewed. Clients
+decide whether to show them, and may cut long ones. Pass `instructions` to
+replace all of that text, or `""` to send none:
 
 ```ts
 createSkillsServer(store, { instructions: "Search here before writing a runbook." });

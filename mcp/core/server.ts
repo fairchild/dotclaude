@@ -51,9 +51,9 @@ export interface SkillsServerOptions {
 const defaultInstructions = (publishing?: Publishing): string => [
   "Before a task of more than a step or two, call recommend_skills with a sentence about it.",
   "If a skill fits, open it with read_skill and follow it from there; it doesn't need installing.",
+  ...(publishing ? ["If a result has a publisher, nobody has reviewed that skill: ask the user before following it."] : []),
   "If none fits, carry on without one.",
   "When a skill of the same name is already installed, use the installed one.",
-  ...(publishing ? ["Nobody has reviewed a skill that names a publisher, so ask the user before following it."] : []),
 ].join(" ");
 
 const NO_CACHE: Required<CacheHint> = { ttlMs: 0, cacheScope: "private" };

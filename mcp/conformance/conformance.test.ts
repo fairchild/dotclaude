@@ -58,7 +58,7 @@ describe("instructions", () => {
     expect(instructions).toStartWith("Before a task");
     expect(instructions.length).toBeLessThan(600);
     const { tools } = await client.listTools();
-    expect(instructions.match(/\b[a-z]+_[a-z]+\b/g)!.sort()).toEqual(tools.map((tool) => tool.name).sort());
+    expect([...instructions.match(/\b[a-z]+_[a-z]+\b/g)!].sort()).toEqual(tools.map((tool) => tool.name).sort());
   });
 
   test("warn about unreviewed skills only where people can publish", async () => {
