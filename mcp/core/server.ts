@@ -43,7 +43,18 @@ export interface SkillsServerOptions {
   publishing?: Publishing;
   /** What `recommend_skills` judges by; omit for the deterministic rankers. */
   rankers?: readonly Ranker[];
+  /** When a client's model should use this server; omit for `defaultInstructions`, or pass "" for none. */
+  instructions?: string;
 }
+
+/** Clients can put this in every session and cut a long one, so it is short and opens with when to search. */
+const defaultInstructions = (publishing?: Publishing): string => [
+  "Before a task of more than a step or two, call recommend_skills with a sentence about it.",
+  "If a skill fits, open it with read_skill and follow it from there; it doesn't need installing.",
+  "If none fits, carry on without one.",
+  "When a skill of the same name is already installed, use the installed one.",
+  ...(publishing ? ["Nobody has reviewed a skill that names a publisher, so ask the user before following it."] : []),
+].join(" ");
 
 const NO_CACHE: Required<CacheHint> = { ttlMs: 0, cacheScope: "private" };
 
@@ -120,6 +131,7 @@ export function createSkillsServer(store: SkillStore, options: SkillsServerOptio
         tools: {},
         extensions: { [EXTENSION_ID]: { directoryRead: true } },
       },
+      instructions: options.instructions ?? defaultInstructions(publishing),
       cacheHints: { "resources/list": cache, "resources/read": cache, "server/discover": cache, "tools/list": cache },
     },
   );

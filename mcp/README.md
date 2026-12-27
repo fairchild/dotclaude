@@ -86,6 +86,17 @@ or kept.
 `read_skill` returns a skill's `SKILL.md` and names its other files, which it
 reads when given a `path`. It returns text files up to 256 KiB.
 
+### When clients search
+
+The server sends its own `instructions`, which tell a client's model to search
+before a task and to prefer a skill that is already installed. Clients decide
+whether to show them, and may cut long ones. Pass `instructions` to write your
+own, or `""` to send none:
+
+```ts
+createSkillsServer(store, { instructions: "Search here before writing a runbook." });
+```
+
 ### How skills are ranked
 
 [`core/recommend.ts`](core/recommend.ts) runs a list of rankers and combines
@@ -445,7 +456,7 @@ binding as is.
 | `resources/read` | base `resources` capability | stdio, stateless HTTP | None | 16 MiB per skill (scan time) | Text/blob split by extension; `-32602` for an unknown resource (requested URI in `error.data.uri`) or a directory read attempted here |
 | `tools/list`, `tools/call` | `tools` | stdio, stateless HTTP | None | 256 KiB per file read | `recommend_skills` and `read_skill` |
 | the same, where [publishing](#publishing) is on | `tools` | stateless HTTP | None | 100 files, 1 MiB total | `publish_skill` and `unpublish_skill`; `401` without a sign-in |
-| `server/discover` | none | stdio, stateless HTTP | None | None | Answered by the SDK from the declared capabilities |
+| `server/discover` | none | stdio, stateless HTTP | None | None | Answered by the SDK from the declared capabilities, with the server's [`instructions`](#when-clients-search) |
 
 Every method over the stateless HTTP binding shares one 64 KiB cap on the
 streamed POST body, or 3 MiB for a signed-in caller; oversized requests receive 413 before dispatch.

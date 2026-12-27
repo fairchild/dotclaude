@@ -63,6 +63,7 @@ describe("hosted HTTP, 2026-07-28", () => {
     expect(body.result.capabilities.extensions[EXTENSION_ID]).toEqual({ directoryRead: true });
     expect(body.result._meta["io.modelcontextprotocol/serverInfo"].name).toBe("dotclaude-skills-hosted");
     expect(body.result).toMatchObject({ resultType: "complete", ttlMs: 300_000, cacheScope: "public" });
+    expect(body.result.instructions).toContain("recommend_skills");
   });
 
   test("every cacheable result carries the snapshot's cache fields", async () => {
