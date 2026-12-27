@@ -4,7 +4,7 @@ description: Give one command the API key it needs (OpenAI, Google Gemini, fal.a
 license: Apache-2.0
 metadata:
   status: experimental
-  experimental_reason: Tested against a stand-in for the macOS Keychain; not yet used on a real Mac
+  experimental_reason: Tried on one Mac with a made-up key; no real use yet
 ---
 
 # API Keys
@@ -49,6 +49,7 @@ For another provider, take the host and header from its API reference. A blocked
 
 - Any program running as the user can ask the Keychain for a saved key, just as it could read a `.env` file. Use a separate key per place with a spending limit, so one can be cancelled alone.
 - A locked Keychain refuses. That happens over SSH, or before anyone has signed in at the Mac.
+- Claude Code's command sandbox stops `import` from saving a key, another reason that step is the user's.
 - A cloud session can use a network secret freely, so the spending limit matters there too.
 
 Run `scripts/with-keys --help` for the rest.
