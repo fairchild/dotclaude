@@ -28,6 +28,7 @@ export const CASES: Case[] = [
   { task: "write a haiku about autumn", want: [] },
   { task: "plan a birthday dinner for eight", want: [] },
   { task: "generate a hero image for the landing page", want: ["image-gen"] },
+  { task: "erase a trash can from this photo", want: ["photo-edit"] },
   { task: "test the login form in a real browser", want: ["webapp-testing"] },
   { task: "turn a rough UI idea into a design brief", want: ["brainstorm-to-brief"] },
   { task: "refactor a SwiftUI view that re-renders too often", want: ["swiftui-expert"] },
