@@ -112,6 +112,8 @@ expect "--env with no profile unsets" "$("$script" --env)" "unset CLAUDE_CONFIG_
 
 expect "link-only needs a name" "$(status "$script" --link-only)" "2"
 expect "bad name" "$(status "$script" 'no/slash')" "2"
+expect "help prints the usage" "$("$script" help)" "one Claude, several logins"
+[ ! -e "$HOME/.claude-help" ] || { echo "FAIL help made a profile"; fails=$((fails + 1)); }
 
 if [ "$fails" -ne 0 ]; then echo "claude-as: $fails failed"; exit 1; fi
 echo "claude-as: all tests passed"

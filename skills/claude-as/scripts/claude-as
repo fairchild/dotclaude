@@ -116,7 +116,7 @@ check_login() {
 
 usage() { sed -n '2,/^set -euo/p' "$0" | sed -e '$d' -e 's/^# \{0,1\}//'; }
 case "${1:-}" in
-  -h|--help) usage; exit 0 ;;
+  -h|--help|help) usage; exit 0 ;;
   --install)
     bin="${2:-$HOME/.local/bin}"; link="$bin/claude-as"
     if [ -e "$link" ] && [ ! -L "$link" ]; then warn "$link is a real file; move it aside first"; exit 1; fi
