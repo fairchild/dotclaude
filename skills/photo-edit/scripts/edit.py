@@ -31,6 +31,8 @@ from erase import Box, add_marks, compared, marked, regions
 from photo import load, save
 
 MODEL = "flux2-klein-4b"
+CACHE = Path(os.environ.get("HF_HUB_CACHE") or Path(os.environ.get("HF_HOME", "~/.cache/huggingface")) / "hub").expanduser()
+WEIGHTS = CACHE / "models--black-forest-labs--FLUX.2-klein-4B"
 PIXELS = 1_200_000
 
 
@@ -51,7 +53,7 @@ def redraw(picture: Image.Image, prompt: str, seed: int, download: bool) -> Imag
         command += ["--width", str(width), "--height", str(height), "--output", str(after)]
         env = os.environ | ({} if download else {"HF_HUB_OFFLINE": "1"})
         if subprocess.run(command, env=env, stdout=sys.stderr).returncode or not after.exists():
-            sys.exit(f"mflux didn't finish. If {MODEL} isn't on this Mac, --download fetches it (about 16 GB).")
+            sys.exit("mflux didn't finish. Its own message is above.")
         with Image.open(after) as result:
             return result.convert("RGB").resize(picture.size, Image.Resampling.LANCZOS)
 
@@ -115,6 +117,8 @@ def main() -> None:
     args = parser.parse_args()
     if not shutil.which("mflux-generate-flux2-edit"):
         sys.exit("mflux isn't on this machine. It runs on Apple silicon: uv tool install mflux")
+    if not args.download and not any(WEIGHTS.glob("snapshots/*/*")):
+        sys.exit("FLUX.2 klein isn't on this Mac. Add --download to fetch it (about 16 GB).")
 
     source = load(args.photo)
     photo = source.convert("RGB")

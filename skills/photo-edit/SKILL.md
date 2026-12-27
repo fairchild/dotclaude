@@ -82,7 +82,8 @@ takes seconds on a recent Mac Studio.
 
 The model redraws the whole picture, shifts it by a few pixels and changes colors slightly. Mark the area with `--box`,
 `--polygon` or `--mask`, and the script lines the result up, matches its color and takes only that area from it. Without
-a mark, the whole photo is the model's drawing: skylines and trees can change, so it's an illustration, not a record.
+a mark, the whole photo is the model's drawing: skylines and trees can change and small objects or labels can appear, so
+it's an illustration, not a record.
 
 It can rebuild a fence or an edge where LaMa smears, and what it draws there is still a guess. Say in the request what to
 keep, and try another `--seed` when a result is off. A vague light request can come out very dark: "bright and well
