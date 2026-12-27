@@ -96,7 +96,7 @@ def size(path: Path) -> int:
 
 def models(folder: Path) -> list[str]:
     try:
-        found = [(entry.name, size(entry)) for entry in sorted(folder.iterdir()) if not entry.name.startswith(".")]
+        found = [(entry.name, size(entry)) for entry in sorted(folder.iterdir()) if not entry.name.startswith(".") and entry.name != "blobs"]
     except OSError:
         return []
     return [f"{name.removeprefix('models--').replace('--', '/')} ({n / 1e9:.1f} GB)" for name, n in found if n > SMALLEST_MODEL]

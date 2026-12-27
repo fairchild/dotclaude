@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.12,<3.14"
-# dependencies = ["torch>=2.15,<2.16", "numpy", "pillow", "pillow-heif"]
+# dependencies = ["torch>=2.15,<2.16", "numpy", "opencv-python-headless>=4.10", "pillow", "pillow-heif"]
 # ///
 """Checks that need no model: what gets marked, what stays untouched, and what a saved copy carries."""
 
@@ -13,10 +13,11 @@ import unittest
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
+from edit import paste_back
 from erase import box, erase, marked, polygon
 from photo import Weights, load, save
 
@@ -41,6 +42,19 @@ class Erasing(unittest.TestCase):
     def test_marking_nothing_is_refused(self) -> None:
         with self.assertRaises(SystemExit):
             marked((100, 100), [], None)
+
+
+class PastingBack(unittest.TestCase):
+    def test_a_shifted_recolored_redraw_lands_in_place(self) -> None:
+        scene = noise(60, 45).resize((600, 450), Image.Resampling.BICUBIC).filter(ImageFilter.GaussianBlur(2))
+        original = scene.copy()
+        original.paste((0, 0, 0), (250, 180, 330, 260))
+        mask = marked(scene.size, [box("245,175,335,265")], None)
+        redrawn = scene.resize((606, 455), Image.Resampling.BICUBIC).crop((4, 3, 604, 453)).point(lambda v: v * 0.93 + 12)
+        result = np.asarray(paste_back(redrawn, original, mask)).astype(int)
+        off = lambda picture: np.abs(np.asarray(picture).astype(int) - np.asarray(scene))[180:260, 250:330].mean()
+        self.assertLess(off(result), off(redrawn) / 3)
+        np.testing.assert_array_equal(result[:150], np.asarray(original)[:150])
 
 
 class Files(unittest.TestCase):

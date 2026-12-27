@@ -20,7 +20,7 @@ their Python packages on first use. Paths below are relative to this skill's bas
 | Cut a subject out onto transparency | `scripts/cutout.py` (rembg) |
 | Enlarge 2 or 4 times | `scripts/upscale.py` (Real-ESRGAN) |
 | Crop, resize, rotate, convert, compress | `magick`, or `sips` on a Mac; no model needed |
-| Change something by describing it | No script here. See *Edits from a description* |
+| Change something by describing it | `scripts/edit.py` (FLUX.2 klein through mflux; Apple silicon only) |
 
 ## Which machine
 
@@ -52,7 +52,7 @@ cloud containers included, so a small job rarely needs another machine.
 
 LaMa continues the patterns around the hole and doesn't know what things are. Sand, sky, water, grass and paving come
 out well. Where something particular was hidden, such as play equipment, a sign or a face, it makes something up.
-Then crop instead, ask for another photo, or leave the photo out. Pixels outside the marked area are the photo's own,
+Then try `edit.py`, crop, ask for another photo, or leave the photo out. Pixels outside the marked area are the photo's own,
 before the output format compresses them.
 
 ## Cutting out and enlarging
@@ -71,9 +71,23 @@ it said or who it was. For a modest enlargement, `magick in.jpg -resize 150% out
 
 ## Edits from a description
 
-Changing a photo by describing it ("make it dusk") needs a larger editing model: one that `scripts/machine.py` finds on a
-machine, or a hosted one. A model that takes no mask redraws the whole picture, so paste its result back only inside
-the area that was meant to change.
+```bash
+scripts/edit.py yard.jpg --box 820,410,960,700 --prompt "Remove the trash can. Keep everything else the same." \
+  --output out.jpg --compare /tmp/compare.jpg
+scripts/edit.py yard.jpg --prompt "Relight as golden hour, bright and well exposed. Keep everything in place." -o out.jpg
+```
+
+It needs `uv tool install mflux` and a 16 GB model, so check with `scripts/machine.py` which machine has them. An edit
+takes seconds on a recent Mac Studio.
+
+The model redraws the whole picture, shifts it by a few pixels and changes colors slightly. Mark the area with `--box`,
+`--polygon` or `--mask`, and the script lines the result up, matches its color and takes only that area from it. Without
+a mark, the whole photo is the model's drawing: skylines and trees can change and small objects or labels can appear, so
+it's an illustration, not a record.
+
+It can rebuild a fence or an edge where LaMa smears, and what it draws there is still a guess. Say in the request what to
+keep, and try another `--seed` when a result is off. A vague light request can come out very dark: "bright and well
+exposed" helps.
 
 Sending a photo to a hosted service shares it. Get the person's yes for those photos and that service first, and say
 which service it is.
@@ -81,12 +95,12 @@ which service it is.
 ## What every edit keeps to
 
 - The original file is never replaced; the scripts refuse to.
-- Location and other EXIF are dropped from copies. `--keep-metadata`, on `erase.py` and `upscale.py`, keeps them, for a
+- Location and other EXIF are dropped from copies. `--keep-metadata`, on all but `cutout.py`, keeps them, for a
   copy that stays private.
 - A missing model is a download, and each script stops until it's given `--download`: 196 MB to erase, 64 MB to enlarge,
-  170 MB to cut out. Check free disk space before anything in the gigabytes, and ask first.
+  170 MB to cut out, 16 GB to edit from a description. Check free disk space before anything in the gigabytes, and ask first.
 - Look at the result at full size before handing it over, and show before and after together.
 - Say what was removed or added when the photo will be published as a record of a real place or event. A project may have
   stricter rules of its own; those win.
 
-`tests/test_photo_edit.py` checks marking, untouched pixels and metadata without needing a model.
+`tests/test_photo_edit.py` checks marking, pasting back, untouched pixels and metadata without needing a model.
