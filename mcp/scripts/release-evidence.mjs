@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { t } from 'tar';
+import { adapterDependencies, adapterFiles } from './worker-adapter.mjs';
 const { version } = JSON.parse(readFileSync('package.json'));
 const name = `skill-server-${version}.tgz`;
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -14,7 +15,8 @@ t({ file: `out/${name}`, sync: true, onReadEntry: entry => {
   entry.on('data', chunk => chunks.push(chunk));
   entry.on('end', () => files.set(entry.path, sha256(Buffer.concat(chunks))));
 } });
-for (const path of ['worker/worker.ts', 'worker/wrangler.toml']) files.set(path, sha256(readFileSync(path)));
+for (const path of [...adapterFiles.map(file => `worker/${file}`), 'worker/wrangler.toml']) files.set(path, sha256(readFileSync(path)));
+for (const { name, version } of adapterDependencies) files.set(`worker/node_modules/${name}`, version);
 const identity = sha256([...files].sort(([a], [b]) => a < b ? -1 : 1).map(([path, hash]) => `${hash}  ${path}\n`).join(''));
 const changes = readFileSync('CHANGELOG.md', 'utf8').split(/^(?=## \[)/m).find(section => section.startsWith(`## [${version}]`))?.replace(/^.*\n/, '').replace(/^\[[^\]]+\]: .*$/gm, '').trim();
 writeFileSync('out/SHA256SUMS', `${digest}  ${name}\n`);

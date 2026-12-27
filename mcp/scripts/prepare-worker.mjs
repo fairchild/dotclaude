@@ -5,6 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 import { x } from 'tar';
+import { adapterDependencies, adapterFiles } from './worker-adapter.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 if (process.argv.length !== 3) throw new Error('Usage: node scripts/prepare-worker.mjs <tarball>; with several tarballs in out/, remove the old ones');
@@ -23,9 +24,11 @@ try {
   writeFileSync(join(installed, 'package.json'), JSON.stringify(manifest));
   execFileSync('npm', ['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: installed, stdio: 'inherit' });
   const { buildSnapshot } = await import(pathToFileURL(join(scratch, 'node_modules/skill-server/dist/http.js')));
-  // Source telemetry stays in this deployment adapter, outside the reusable package.
-  const adapter = readFileSync(join(root, 'worker/worker.ts'), 'utf8').replace('"./handler.ts"', '"skill-server/http"');
-  writeFileSync(join(scratch, 'worker.ts'), adapter);
+  // Telemetry, sign-in and storage stay in this deployment adapter, outside the reusable package.
+  for (const file of adapterFiles) {
+    writeFileSync(join(scratch, file), readFileSync(join(root, 'worker', file), 'utf8').replace('"../http.ts"', '"skill-server/http"'));
+  }
+  for (const { name, path } of adapterDependencies) cpSync(path, join(scratch, 'node_modules', name), { recursive: true, dereference: true });
   const config = readFileSync(join(root, 'worker/wrangler.toml'), 'utf8');
   writeFileSync(join(scratch, 'wrangler.toml'), config);
   const { GITHUB_SHA, GITHUB_REPOSITORY, GITHUB_SERVER_URL = 'https://github.com' } = process.env;

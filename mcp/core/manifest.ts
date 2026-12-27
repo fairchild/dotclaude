@@ -12,19 +12,16 @@
  * client-side as a digest mismatch, and `skills/get` — which rescans the one
  * skill — is the refresh path, exactly as the SEP prescribes.
  */
-import { createHash } from "node:crypto";
 import { opendirSync, readdirSync, lstatSync, realpathSync, statSync } from "node:fs";
 import { basename, join, relative } from "node:path";
-import { parse as parseYaml } from "yaml";
+import { checkFrontmatter, isSkillName, skillEntry, skillResource } from "./entry.ts";
 import { checkedPath, readSkillFile } from "./files.ts";
 
 import {
   MAX_RESOURCES_PER_SKILL,
   MAX_TOTAL_BYTES_PER_SKILL,
-  PORTABILITY_META_KEY,
   type Portability,
   type SkillEntry,
-  skillUri,
 } from "./types.ts";
 
 /** Junk and dependency trees are not part of a skill's published file set. */
@@ -78,21 +75,8 @@ function walkFiles(root: string): string[] {
   return files.sort();
 }
 
-export function parseFrontmatter(source: string): Record<string, unknown> | null {
-  if (!source.startsWith("---")) return null;
-  const end = source.indexOf("\n---", 3);
-  if (end === -1) return null;
-  let parsed: unknown;
-  try {
-    parsed = parseYaml(source.slice(3, end + 1));
-  } catch {
-    return null; // a live directory holds skills this server did not author
-  }
-  return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
-}
-
 export function scanSkill(dir: string, name = basename(dir)): ScannedSkill | ScanDiagnostic {
-  if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.exec(name)?.[0] !== name) return { skill: name, reason: "unsafe skill name" };
+  if (!isSkillName(name)) return { skill: name, reason: "unsafe skill name" };
   try {
     dir = realpathSync(dir);
 
@@ -103,11 +87,9 @@ export function scanSkill(dir: string, name = basename(dir)): ScannedSkill | Sca
       return { skill: name, reason: "no readable SKILL.md" };
     }
 
-    const frontmatter = parseFrontmatter(raw);
-    if (!frontmatter) return { skill: name, reason: "SKILL.md has no YAML frontmatter" };
-    if (typeof frontmatter.name !== "string" || typeof frontmatter.description !== "string") {
-      return { skill: name, reason: "frontmatter missing required name/description" };
-    }
+    const checked = checkFrontmatter(raw);
+    if ("reason" in checked) return { skill: name, reason: checked.reason };
+    const { frontmatter } = checked;
     if (frontmatter.name !== name) {
       return { skill: name, reason: `frontmatter name '${frontmatter.name}' != directory name` };
     }
@@ -116,28 +98,14 @@ export function scanSkill(dir: string, name = basename(dir)): ScannedSkill | Sca
 
     let totalBytes = 0;
     const resources = files.map((path) => {
-      const bytes = readSkillFile(dir, relative(dir, path).split(sep()).join("/"), MAX_TOTAL_BYTES_PER_SKILL - totalBytes).bytes;
-      if (path === join(dir, "SKILL.md") && bytes.toString("utf-8") !== raw) throw new Error("SKILL.md changed during scan");
+      const rel = relative(dir, path).split(sep()).join("/");
+      const bytes = readSkillFile(dir, rel, MAX_TOTAL_BYTES_PER_SKILL - totalBytes).bytes;
+      if (rel === "SKILL.md" && bytes.toString("utf-8") !== raw) throw new Error("SKILL.md changed during scan");
       totalBytes += bytes.length;
-      return {
-        uri: skillUri(name, relative(dir, path).split(sep()).join("/")),
-        digest: `sha256:${createHash("sha256").update(bytes).digest("hex")}`,
-        size: bytes.length,
-      };
+      return skillResource(name, rel, bytes);
     });
 
-    const metadata = (frontmatter.metadata ?? {}) as Record<string, unknown>;
-    const tier = metadata.portability === "machine-bound" ? "machine-bound" : "portable";
-    return {
-      dir,
-      tier,
-      entry: {
-        uri: skillUri(name, "SKILL.md"),
-        frontmatter: frontmatter as SkillEntry["frontmatter"],
-        resources,
-        _meta: { [PORTABILITY_META_KEY]: tier },
-      },
-    };
+    return { dir, ...skillEntry(frontmatter, resources) };
   } catch (error) {
     return { skill: name, reason: error instanceof Error ? error.message : "cannot scan skill" };
   }

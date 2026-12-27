@@ -59,6 +59,114 @@ historical package retention is not provided.
 For HTTP download routes, supported formats, and `Accept` negotiation, see
 [Skill HTTP downloads](worker/HTTP.md).
 
+## Finding a skill
+
+Two tools, open to anyone, put the library within reach of clients that show
+their model tools but not skills or resources.
+
+`recommend_skills` takes a `task`, a sentence or two about the work, and
+returns up to `limit` skills (5 by default), best first:
+
+```json
+{ "skills": [{
+  "name": "pr-closeout",
+  "score": 0.75,
+  "reason": "Matches “pull”, “request”, “ready” and “merge”.",
+  "description": "…",
+  "uri": "skill://pr-closeout/SKILL.md"
+}] }
+```
+
+A `score` runs from 0 to 1 and compares the skills in one answer; it isn't a
+probability. Weak matches are dropped, so a task the library doesn't cover usually gets an
+empty list, and sometimes one low-scoring skill that shares a word.
+Set `reasons` to `false` to leave the reasons out. The task's text isn't logged
+or kept.
+
+`read_skill` returns a skill's `SKILL.md` and names its other files, which it
+reads when given a `path`. It returns text files up to 256 KiB.
+
+### How skills are ranked
+
+[`core/recommend.ts`](core/recommend.ts) runs a list of rankers and combines
+their scores as independent evidence. Each ranker has a `trust` from 0 to 1 that
+caps what it can add. Two run today, both deterministic: one weighs the words a
+task shares with a skill's name and description by how rare they are, and one,
+at half trust, does the same through a short list of related words. Verbs that
+fit any task, such as "make" and "check", count half. Both read English.
+
+An embedding or a language model joins as another `Ranker`. One that
+throws, answers in the wrong shape or takes over 3 seconds is skipped, and the
+others still answer. Synchronous work can't be cut short, so slow rankers must be
+async.
+
+```ts
+createSkillsServer(store, { rankers: [...deterministicRankers, embeddings] });
+```
+
+`conformance/recommend-cases.ts` holds tasks and the skills that should come
+back. `bun test conformance/recommend.test.ts` measures against them, which is
+how to tell whether a new ranker helps. When a real task gets a poor answer, add
+it there.
+
+## Publishing
+
+Someone connected to the hosted server can publish a skill by asking their
+agent to. The server offers two more tools:
+
+- `publish_skill` takes every file in the skill. The `name` in SKILL.md's
+  frontmatter becomes the skill's name, which belongs to whoever publishes it
+  first. Updating a skill needs `replace: true`, and replaces all of its files.
+- `unpublish_skill` removes a skill you published, permanently.
+
+Reading stays anonymous. The first call to either tool answers `401`, which a
+client such as Claude turns into a cloudcompute.com sign-in, and then retries.
+From then on that client also lists what other people have published. Those
+skills are served over MCP to signed-in callers only, and never on the website,
+in `manifest.json` or as downloads. Each names its publisher in
+`_meta["com.cloudcompute.skills/publisher"]`. Nobody reviews a published skill,
+so read it before letting an agent use it.
+
+A skill can have 100 files and 1 MiB in total, and a person 100 skills. Every
+signed-in listing carries each skill's frontmatter and file paths, so those have
+limits of their own, per skill, per person and overall. Hidden
+files, unsafe paths, machine-bound skills and names the reviewed library already
+uses are refused.
+
+### Turning it on
+
+It is on at `skills.cloudcompute.com`. A fork, or a server without these two
+values, is read-only, with no publishing tools and no sign-in.
+
+1. Register an OAuth client at auth.cloudcompute.com: public, using PKCE, with
+   the callback `https://skills.cloudcompute.com/oauth/callback` and no API
+   resources. It needs only the `openid` and `profile` scopes, and has no secret.
+
+2. Create the store for sign-in grants, which prints its ID:
+
+   ```sh
+   cd mcp && ./node_modules/.bin/wrangler kv namespace create skills-oauth
+   ```
+
+3. In `worker/wrangler.toml`, set `AUTH_CLIENT_ID` and add the namespace, then
+   raise the package version and merge:
+
+   ```toml
+   [[kv_namespaces]]
+   binding = "OAUTH_KV"
+   id = "<namespace id>"
+   ```
+
+To turn it off again, empty `AUTH_CLIENT_ID`; published skills are kept. To
+remove someone else's skill, delete its rows from the `skills` and `files`
+tables of the `Shelf` Durable Object in Cloudflare's Data Studio. A sign-in lasts
+30 days, so closing a cloudcompute.com account ends its publishing within that
+time, not at once.
+
+How the pieces fit: `core/publish.ts` checks what was submitted,
+`worker/shelf.ts` keeps it, and `worker/signin.ts` is the OAuth server that
+clients talk to, which sends people to auth.cloudcompute.com to sign in.
+
 ## Install a GitHub candidate
 
 Download the `.tgz` from a published `skill-server-v<VERSION>` GitHub prerelease,
@@ -317,6 +425,7 @@ Cache fields (`ttlMs`, `cacheScope`, SEP-2549) on every cacheable result:
 | Binding | `ttlMs` | `cacheScope` | Why |
 | --- | --- | --- | --- |
 | Hosted snapshot (Worker, `cli.ts serve`) | `300000` | `public` | A snapshot is immutable per deployment and the same for every client |
+| Hosted, signed-in caller | `0` | `private` | The list includes what members published |
 | stdio (live directory) | `0` | `private` | Files can change between calls |
 
 `skills/get` always answers `0`/`private` on both bindings: it is the refresh
@@ -334,10 +443,12 @@ binding as is.
 | `resources/directory/read` | `directoryRead: true` (optional) | stdio, stateless HTTP | Cursor, 200 children/page | Manifest-derived only, no live `readdir` | `-32602` for an unknown or non-directory URI; cache fields |
 | `resources/list` | base `resources` capability | stdio, stateless HTTP | Cursor, 200 entries/page | Same per-skill limits | Flattened across every served skill; a `SKILL.md` is named for its skill |
 | `resources/read` | base `resources` capability | stdio, stateless HTTP | None | 16 MiB per skill (scan time) | Text/blob split by extension; `-32602` for an unknown resource (requested URI in `error.data.uri`) or a directory read attempted here |
+| `tools/list`, `tools/call` | `tools` | stdio, stateless HTTP | None | 256 KiB per file read | `recommend_skills` and `read_skill` |
+| the same, where [publishing](#publishing) is on | `tools` | stateless HTTP | None | 100 files, 1 MiB total | `publish_skill` and `unpublish_skill`; `401` without a sign-in |
 | `server/discover` | none | stdio, stateless HTTP | None | None | Answered by the SDK from the declared capabilities |
 
 Every method over the stateless HTTP binding shares one 64 KiB cap on the
-streamed POST body; oversized requests receive 413 before dispatch.
+streamed POST body, or 3 MiB for a signed-in caller; oversized requests receive 413 before dispatch.
 
 Not implemented: `subscriptions/listen` and resource change notifications
 (the server declares a bare `resources: {}` capability; a deploy or restart
@@ -346,12 +457,12 @@ skills (the wire type is defined but no store here produces one), nested
 skills as separate `skills/list` entries (a nested `SKILL.md` is served as an
 ordinary supporting file of its enclosing skill), `_meta` on individual
 skill resources, and any URI scheme other than `skill://`. The stateless HTTP
-binding also has no SSE stream, no sessions, and no authentication: a
-non-`POST` request to `/mcp` gets a plain `405` with `Allow: POST`.
+binding also has no SSE stream and no sessions, and only
+[publishing](#publishing) is authenticated: a non-`POST` request to `/mcp` gets a plain `405` with `Allow: POST`.
 
 **Upstream conformance.** The
 [MCP conformance suite](https://github.com/modelcontextprotocol/conformance)
-(checked at `96a6f947`) runs against `cli.ts serve` with
+(checked at `96a6f947`, before the server had tools) runs against `cli.ts serve` with
 `--spec-version 2026-07-28`; the Skills scenarios are opt-in and need
 `--force`. `sep-2640-skills-enumeration`, `-manifest` and `-directory` pass
 with no warnings, as do `sep-2164-resource-not-found`, `resources-list` and

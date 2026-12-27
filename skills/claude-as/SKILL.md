@@ -71,6 +71,25 @@ claude-as <name> -p "<task>" --allowedTools "Read,Grep,Glob" > side.out 2> side.
 
 For an interactive side agent, start `claude-as <name>` instead of `claude` in whatever terminal it gets: a tmux pane, a new tab, or a terminal-managing skill.
 
+## Remote Control
+
+Remote Control drives a session on this machine from claude.ai/code or the Claude mobile app. Sign in there to the profile's account; another account doesn't see the session.
+
+```bash
+claude-as <name> --remote-control   # one session, in this terminal and remotely
+claude-as <name> remote-control     # a server: start sessions in this directory remotely
+```
+
+- In a session that is already running, `/remote-control` does the same as the flag.
+- Keep the terminal open while you use it.
+- The server reads the profile's settings once. After the profile's settings change, restart it.
+- For the default profile or plain `claude`, use `claude-as -- remote-control`. Without the `--`, `remote-control` is read as a profile name.
+- The profile's env is exported as well as passed in `--settings`, so the sessions the server starts run as the profile. The server gets `--settings` only when the profile has settings beyond env, since with it Remote Control's sessions lose the auto-compact and auto mode it otherwise turns on.
+
+## Plain `claude` as a profile
+
+To make a shell a profile and then use plain `claude` there, run `eval "$(claude-as <name> --env)"`. That shell's `claude` gets the profile's login, the shared layers and the profile's env, but not its other settings, such as permissions. `eval "$(CLAUDE_AS_PROFILE= claude-as --env)"` switches the shell back.
+
 ## Default profile
 
 With no name, `claude-as` uses `$CLAUDE_AS_PROFILE`. If that variable is unset or empty, it runs plain `claude`. A first argument that starts with `-` means no name was given. Use `--` when the first argument for `claude` isn't a flag:

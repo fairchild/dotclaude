@@ -12,6 +12,9 @@
  */
 import { ProtocolError, ProtocolErrorCode, Server, type CacheHint } from "@modelcontextprotocol/server";
 
+import { PUBLISH_TOOLS, callPublishTool, publishTools, type Publishing } from "./publish.ts";
+import { READING_TOOLS, callReadingTool } from "./reading-tools.ts";
+import type { Ranker } from "./recommend.ts";
 import type { SkillStore, StoredSkill } from "./store.ts";
 import { version } from "../version.ts";
 import {
@@ -36,6 +39,10 @@ export interface SkillsServerOptions {
    * `skills/get` is the refresh path and always answers `0`/`private`.
    */
   cache?: Required<CacheHint>;
+  /** Offer the publishing tools; omit to serve skills read-only. */
+  publishing?: Publishing;
+  /** What `recommend_skills` judges by; omit for the deterministic rankers. */
+  rankers?: readonly Ranker[];
 }
 
 const NO_CACHE: Required<CacheHint> = { ttlMs: 0, cacheScope: "private" };
@@ -86,6 +93,7 @@ function decodeCursor(cursor: string | undefined): number {
 export function createSkillsServer(store: SkillStore, options: SkillsServerOptions = {}): Server {
   const pageSize = options.pageSize ?? 50;
   const cache = options.cache ?? NO_CACHE;
+  const { publishing } = options;
 
   const served = (): StoredSkill[] =>
     options.tier ? store.skills().filter((s) => s.tier === options.tier) : store.skills();
@@ -109,9 +117,10 @@ export function createSkillsServer(store: SkillStore, options: SkillsServerOptio
     {
       capabilities: {
         resources: {},
+        tools: {},
         extensions: { [EXTENSION_ID]: { directoryRead: true } },
       },
-      cacheHints: { "resources/list": cache, "resources/read": cache, "server/discover": cache },
+      cacheHints: { "resources/list": cache, "resources/read": cache, "server/discover": cache, "tools/list": cache },
     },
   );
 
@@ -212,6 +221,15 @@ export function createSkillsServer(store: SkillStore, options: SkillsServerOptio
     const page = sorted.slice(start, start + pageSize * 4);
     const next = start + page.length < sorted.length ? encodeCursor(start + page.length) : undefined;
     return { resources: page, ...(next ? { nextCursor: next } : {}), ...cache };
+  });
+
+  server.setRequestHandler("tools/list", () => ({ tools: [...READING_TOOLS, ...(publishing ? publishTools(publishing) : [])] }));
+  server.setRequestHandler("tools/call", ({ params }) => {
+    if (READING_TOOLS.some((tool) => tool.name === params.name)) {
+      return callReadingTool(params.name, params.arguments, { skills: served(), read: (name, path) => store.read(name, path), rankers: options.rankers });
+    }
+    if (publishing && PUBLISH_TOOLS.has(params.name)) return callPublishTool(params.name, params.arguments, publishing);
+    throw new ProtocolError(ProtocolErrorCode.InvalidParams, `unknown tool: ${clip(params.name)}`);
   });
 
   return server;

@@ -1,8 +1,8 @@
 /** Verified, fresh-directory consumption example. Never executes fetched files. */
-import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, parse, resolve } from "node:path";
 import type { ReadResourceResult } from "@modelcontextprotocol/server";
+import { digestOf, isSkillName } from "./entry.ts";
 import { MAX_RESOURCES_PER_SKILL, MAX_TOTAL_BYTES_PER_SKILL, SkillEntrySchema, type SkillEntry } from "./types.ts";
 
 export const MAX_MATERIALIZED_SKILLS = 256;
@@ -38,7 +38,7 @@ export async function materializeSkills(
   const skills = input.map((value) => {
     const entry = SkillEntrySchema.parse(value);
     const name = entry.frontmatter.name;
-    if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.exec(name)?.[0] !== name || entry.uri !== `skill://${name}/SKILL.md` || names.has(name)) {
+    if (!isSkillName(name) || entry.uri !== `skill://${name}/SKILL.md` || names.has(name)) {
       throw new Error("invalid or duplicate skill namespace");
     }
     portablePath(name);
@@ -96,7 +96,7 @@ export async function materializeSkills(
           bytes = Buffer.from(content.blob, "base64");
           if (bytes.toString("base64") !== content.blob) throw new Error("invalid base64 resource");
         } else throw new Error("unsupported resource content");
-        if (bytes.length !== file.size || `sha256:${createHash("sha256").update(bytes).digest("hex")}` !== file.digest) {
+        if (bytes.length !== file.size || digestOf(bytes) !== file.digest) {
           throw new Error("resource does not match manifest; content refused");
         }
         const target = join(staging, skill.name, file.path);

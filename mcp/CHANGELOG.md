@@ -12,6 +12,71 @@ tarball as the `skill-server-v<version>` GitHub release, so the newest
 
 ## [Unreleased]
 
+## [0.1.0-rc.7] - 2026-12-25
+
+### Changed
+
+- `recommend_skills` reuses each skill's words until its name or description
+  changes, so repeated calls answer faster. Its answers are the same.
+- An upload refused for want of a sign-in is read without being held in memory.
+
+## [0.1.0-rc.6] - 2026-12-23
+
+### Changed
+
+- Publishing is on at `https://skills.cloudcompute.com`. Anyone with a
+  cloudcompute.com account can publish a skill from a connected client, and
+  signed-in callers see what others published.
+
+## [0.1.0-rc.5] - 2026-12-23
+
+Agents can ask which skills fit a task, and open one, with ordinary tools.
+
+### Added
+
+- `recommend_skills` takes a description of the work and returns the skills that
+  fit, best first, each with a score and, unless turned off, a reason. It
+  usually returns none for a task the library doesn't cover. The answer is computed from names and
+  descriptions, without a model or a network call.
+- `read_skill` returns a skill's `SKILL.md`, or another of its text files, for
+  clients that don't read MCP resources.
+- Package hosts can pass `rankers` to `createSkillsServer` to judge with an
+  embedding or a language model beside, or instead of, the built-in rankers.
+
+### Changed
+
+- The server always declares the `tools` capability and lists these two tools.
+  Neither needs a sign-in. A signed-in caller's answers include published
+  skills, with their publisher's name.
+
+### Fixed
+
+- Usage metrics record a skill's name only when it is a public skill. A request
+  for any other name used to be recorded as typed.
+
+## [0.1.0-rc.4] - 2026-12-23
+
+Signed-in people can publish skills through a connected MCP client, once the
+operator turns publishing on.
+
+### Added
+
+- Two tools, `publish_skill` and `unpublish_skill`. A skill is up to 1 MiB, its
+  name belongs to whoever publishes it first, and only that person can replace
+  or remove it.
+- The hosted service can offer them with cloudcompute.com sign-in. Reading stays
+  anonymous; a client is asked to sign in only when it publishes. Published
+  skills are listed to signed-in callers over MCP, with the publisher's name in
+  `_meta["com.cloudcompute.skills/publisher"]`, and never on the website.
+- Package hosts can offer the same tools: `createSkillsServer(store, {
+  publishing })` takes a `Publisher`, and `serve(request, env, publishing)` a
+  sign-in challenge and the signed-in member.
+
+### Changed
+
+- `source.json`'s `identity` also covers the Worker's storage and sign-in files
+  and the two dependencies they use.
+
 ## [0.1.0-rc.3] - 2026-11-28
 
 The release now names every dependency version that serves.
@@ -126,7 +191,11 @@ first release candidate. It served MCP protocol revisions up to 2025-11-25.
 - A Node CLI and importable modules, built and released through GitHub with
   attested artifacts.
 
-[Unreleased]: https://github.com/fairchild/dotclaude/compare/skill-server-v0.1.0-rc.3...HEAD
+[Unreleased]: https://github.com/fairchild/dotclaude/compare/skill-server-v0.1.0-rc.7...HEAD
+[0.1.0-rc.7]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.7
+[0.1.0-rc.6]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.6
+[0.1.0-rc.5]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.5
+[0.1.0-rc.4]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.4
 [0.1.0-rc.3]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.3
 [0.1.0-rc.2]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.2
 [0.1.0-rc.1]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.1

@@ -1,4 +1,5 @@
 import type { Download } from "./skill-page.ts";
+import { isSkillName } from "../core/entry.ts";
 import type { StoredSkill } from "../core/store.ts";
 import { negotiate } from "./accept.ts";
 
@@ -110,7 +111,7 @@ export async function serveHttp(request: Request, assets: Assets, skills: () => 
       const policy = routes.find(route => route.pattern.test(path));
       if (!policy) return error(404, "Not found");
       const route = policy.resolve(path.match(policy.pattern)!);
-      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(route.name)) return error(404, "Unknown skill");
+      if (!isSkillName(route.name)) return error(404, "Unknown skill");
       const skill = (await skills()).find(s => s.entry.frontmatter.name === route.name);
       if (!skill || skill.entry.resources === "dynamic" || !skill.entry.resources.some(r => r.uri === `skill://${route.name}/${route.path}`)) return error(404, "Unknown skill or file");
       candidates = route.formats.map(format => formats[format]!(route.name, route.path));

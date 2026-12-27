@@ -14,6 +14,12 @@ const copyButton = (page: Page) => page.getByRole("button", { name: "Copy instal
 // Slow enough to watch in the recording, fast enough to stay a test.
 const typing = { delay: 70 };
 
+/** The URL changes before the page's deferred script is listening, and a key pressed in between is lost. */
+async function landed(page: Page, url: RegExp) {
+  await expect(page).toHaveURL(url);
+  await page.waitForLoadState();
+}
+
 test("land, filter, Tab, Enter, Enter: the whole flow on the keyboard alone", async ({ page }) => {
   await page.goto("/");
   const total = await everyRow(page).count();
@@ -32,7 +38,7 @@ test("land, filter, Tab, Enter, Enter: the whole flow on the keyboard alone", as
   await expect(matches(page).first()).toBeFocused();
 
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/skills\/git-worktree\/$/);
+  await landed(page, /\/skills\/git-worktree\/$/);
 
   await expect(copyButton(page)).toBeFocused();
   await page.keyboard.press("Enter");
@@ -56,7 +62,7 @@ test("descriptions are searchable and the filtered view survives a reload", asyn
   await expect(first).toBeVisible();
   await expect(first.locator("mark").first()).toBeVisible();
   // The address bar trails the keystrokes by a debounce.
-  await expect(page).toHaveURL(new RegExp(`\\?q=${word}$`));
+  await landed(page, new RegExp(`\\?q=${word}$`));
 
   await page.reload();
   await expect(filter(page)).toHaveValue(word!);
@@ -118,7 +124,7 @@ test("Enter and the arrows follow the order on screen, not the catalog order", a
   await expect(filter(page)).toBeFocused();
 
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`/skills/${top}/$`));
+  await landed(page, new RegExp(`/skills/${top}/$`));
 });
 
 test("Enter on an empty filter opens nothing", async ({ page }) => {
@@ -126,7 +132,7 @@ test("Enter on an empty filter opens nothing", async ({ page }) => {
   await expect(filter(page)).toBeFocused();
 
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/$/);
+  await landed(page, /\/$/);
   await expect(filter(page)).toBeFocused();
 });
 
@@ -136,17 +142,17 @@ test("Escape on a skill page hands the keyboard back to the filtered list", asyn
 
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/skills\/git-worktree\/$/);
+  await landed(page, /\/skills\/git-worktree\/$/);
 
   // An open prompt is the first thing Escape unwinds, before the page itself.
   await page.locator("#prompt-preview summary").click();
   await expect(page.locator("#install-prompt")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator("#install-prompt")).toBeHidden();
-  await expect(page).toHaveURL(/\/skills\/git-worktree\/$/);
+  await landed(page, /\/skills\/git-worktree\/$/);
 
   await page.keyboard.press("Escape");
-  await expect(page).toHaveURL(/\?q=git-work$/);
+  await landed(page, /\?q=git-work$/);
   await expect(filter(page)).toHaveValue("git-work");
   // Back on the list, the keyboard is on the skill just left.
   await expect(matches(page).first()).toHaveText("git-worktree");
@@ -175,7 +181,7 @@ test("the walk: / to a skill's file and back to /, with only the arrows, Tab, En
   for (let step = 0; step <= at; step++) await page.keyboard.press("ArrowDown", typing);
   await expect(matches(page).nth(at)).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/skills\/git-worktree\/$/);
+  await landed(page, /\/skills\/git-worktree\/$/);
 
   // Across the skill page with Tab to its files, along them with the arrows.
   await expect(copyButton(page)).toBeFocused();
@@ -186,22 +192,22 @@ test("the walk: / to a skill's file and back to /, with only the arrows, Tab, En
   expect(await fileLinks(page).nth(1).evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
   const file = await focused(page);
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`/view/git-worktree/${file.replace(".", "\\.")}$`));
+  await landed(page, new RegExp(`/view/git-worktree/${file.replace(".", "\\.")}$`));
   await expect(page.locator("h1")).toHaveText(file);
   await expect(page.locator("article.file pre")).toBeVisible();
 
   // Up a level at a time, landing each time on the item just left.
   await page.keyboard.press("Escape");
-  await expect(page).toHaveURL(/\/skills\/git-worktree\/$/);
+  await landed(page, /\/skills\/git-worktree\/$/);
   await expect(fileLinks(page).nth(1)).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(page).toHaveURL(/\/$/);
+  await landed(page, /\/$/);
   await expect(matches(page).nth(at)).toBeFocused();
   // At the root, Esc backs out of the list to the filter, and then does nothing.
   await page.keyboard.press("Escape");
   await expect(filter(page)).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(page).toHaveURL(/\/$/);
+  await landed(page, /\/$/);
   await expect(filter(page)).toBeFocused();
 });
 
@@ -211,16 +217,16 @@ test("on a file, ← and → step through the skill's files, and Esc still goes 
   const next = await page.locator('a[rel="next"]').getAttribute("href");
 
   await page.keyboard.press("ArrowRight");
-  await expect(page).toHaveURL(new RegExp(`${next}$`));
+  await landed(page, new RegExp(`${next}$`));
   await page.keyboard.press("ArrowLeft");
-  await expect(page).toHaveURL(/\/view\/git-worktree\/SKILL\.md$/);
+  await landed(page, /\/view\/git-worktree\/SKILL\.md$/);
 
   // No parent behind it in history, so Esc navigates up rather than back.
   await page.keyboard.press("Escape");
-  await expect(page).toHaveURL(/\/skills\/git-worktree\/$/);
+  await landed(page, /\/skills\/git-worktree\/$/);
   await expect(fileLinks(page).first()).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(page).toHaveURL(/\/$/);
+  await landed(page, /\/$/);
   await expect(page.getByRole("link", { name: "git-worktree", exact: true })).toBeFocused();
 });
 
@@ -232,24 +238,24 @@ test("a link in a skill's instructions to one of its files opens that file's rea
 
   await tabTo(page, inline);
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`${href}$`));
+  await landed(page, new RegExp(`${href}$`));
   await expect(page.locator("h1")).toHaveText("references/troubleshooting.md");
 
   await page.keyboard.press("Escape");
-  await expect(page).toHaveURL(/\/skills\/release\/$/);
+  await landed(page, /\/skills\/release\/$/);
   await expect(inline).toBeFocused();
 });
 
 test("/skills, one level above a skill, is the catalog", async ({ page }) => {
   await page.goto("/skills/");
-  await expect(page).toHaveURL(/\/$/);
+  await landed(page, /\/$/);
   await expect(filter(page)).toBeFocused();
 });
 
 test("the pointer path is untouched: click through and click copy", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "git-worktree", exact: true }).click();
-  await expect(page).toHaveURL(/\/skills\/git-worktree\/$/);
+  await landed(page, /\/skills\/git-worktree\/$/);
 
   await copyButton(page).click();
   await expect(page.locator("#copy-status")).toContainText("Copied");
@@ -264,9 +270,9 @@ test.describe("without JavaScript", () => {
   test("file pages are plain links both ways", async ({ page }) => {
     await page.goto("/skills/git-worktree/");
     await fileLinks(page).nth(1).click();
-    await expect(page).toHaveURL(/\/view\/git-worktree\//);
+    await landed(page, /\/view\/git-worktree\//);
     await page.getByRole("link", { name: "git-worktree", exact: true }).first().click();
-    await expect(page).toHaveURL(/\/skills\/git-worktree\/$/);
+    await landed(page, /\/skills\/git-worktree\/$/);
   });
 
   test("the catalog stays a complete, linked list and hides the dead field", async ({ page }) => {
@@ -275,7 +281,7 @@ test.describe("without JavaScript", () => {
     expect(await everyRow(page).count()).toBeGreaterThan(1);
 
     await everyRow(page).first().locator("a").click();
-    await expect(page).toHaveURL(/\/skills\/[a-z0-9-]+\/$/);
+    await landed(page, /\/skills\/[a-z0-9-]+\/$/);
     await expect(copyButton(page)).toBeVisible();
   });
 });
