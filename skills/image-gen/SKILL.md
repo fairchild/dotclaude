@@ -8,6 +8,8 @@ license: Apache-2.0
 
 Generate raster images by running the bundled provider scripts. Do not stop at a prompt description when the user asked for an image file.
 
+To change a photo that already exists, use the `photo-edit` skill.
+
 After generation, return the absolute output path and, when the client supports it, render the image with Markdown:
 
 ```markdown
