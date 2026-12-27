@@ -32,7 +32,7 @@ class Weights:
         digest = hashlib.sha256()
         print(f"Downloading {self.name} ({self.megabytes} MB)", file=sys.stderr)
         try:
-            with urllib.request.urlopen(self.url) as response, partial.open("wb") as out:
+            with urllib.request.urlopen(self.url, timeout=60) as response, partial.open("wb") as out:
                 while chunk := response.read(1 << 20):
                     digest.update(chunk)
                     out.write(chunk)
@@ -74,5 +74,7 @@ def save(photo: Image.Image, path: Path, source: Path, like: Image.Image, keep_m
         options["exif"] = exif
     if path.suffix.lower() in {".jpg", ".jpeg", ".webp"}:
         options["quality"] = 95
+    if path.suffix.lower() in {".jpg", ".jpeg"}:
+        options["subsampling"] = 0
     photo.save(path, **options)
     print(path.resolve())

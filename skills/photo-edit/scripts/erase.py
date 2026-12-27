@@ -138,9 +138,14 @@ def erase(photo: Image.Image, mask: Image.Image, fill: Fill) -> tuple[Image.Imag
 
 
 def outlined(photo: Image.Image, mask: Image.Image) -> Image.Image:
-    width = max(3, max(photo.size) // 500) | 1
-    ring = ImageChops.subtract(mask.filter(ImageFilter.MaxFilter(width)), mask)
-    return Image.composite(Image.new("RGB", photo.size, (255, 0, 160)), photo.convert("RGB"), ring)
+    """Pink between two white lines, so it shows on any background."""
+    width = max(2, max(photo.size) // 600)
+    picture, inner = photo.convert("RGB"), mask
+    for color in ("white", (255, 0, 160), "white"):
+        outer = inner.filter(ImageFilter.MaxFilter(2 * width + 1))
+        picture.paste(color, (0, 0), ImageChops.subtract(outer, inner))
+        inner = outer
+    return picture
 
 
 def compared(photo: Image.Image, mask: Image.Image, result: Image.Image) -> Image.Image:

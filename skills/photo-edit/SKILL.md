@@ -62,8 +62,9 @@ scripts/cutout.py mug.jpg --output mug.png --check /tmp/edges.png
 scripts/upscale.py small.jpg --scale 2 --output large.jpg
 ```
 
-`--check` puts the cutout on a loud color, which shows halos and missing pieces that a white page hides. `--model`
-takes any rembg model; check a model's license before commercial use, since a few don't allow it.
+`--check` puts the cutout on a loud color, which shows halos and missing pieces that a white page hides. When the
+subject is partly see-through or brings a neighbor along, try `--model birefnet-general`, or crop closer first. Check a
+model's license before commercial use, since a few, `bria-rmbg` among them, don't allow it.
 
 Upscaling adds detail that looks right but wasn't recorded, so an enlarged sign, plate or face is not evidence of what
 it said or who it was. For a modest enlargement, `magick in.jpg -resize 150% out.jpg` invents nothing.
@@ -82,8 +83,8 @@ which service it is.
 - The original file is never replaced; the scripts refuse to.
 - Location and other EXIF are dropped from copies. `--keep-metadata`, on `erase.py` and `upscale.py`, keeps them, for a
   copy that stays private.
-- A missing model is a download. `erase.py` and `upscale.py` ask for `--download` (196 MB and 64 MB); `cutout.py` fetches
-  about 170 MB on its first run without asking. Check free disk space before anything in the gigabytes, and ask first.
+- A missing model is a download, and each script stops until it's given `--download`: 196 MB to erase, 64 MB to enlarge,
+  170 MB to cut out. Check free disk space before anything in the gigabytes, and ask first.
 - Look at the result at full size before handing it over, and show before and after together.
 - Say what was removed or added when the photo will be published as a record of a real place or event. A project may have
   stricter rules of its own; those win.
