@@ -56,6 +56,12 @@ def polygon(text: str) -> list[tuple[int, int]]:
     return list(zip(values[::2], values[1::2]))
 
 
+def add_marks(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--box", type=box, action="append", default=[], metavar="L,T,R,B")
+    parser.add_argument("--polygon", type=polygon, action="append", default=[], metavar="'X,Y X,Y X,Y'")
+    parser.add_argument("--mask", type=Path, help="picture the size of the upright photo, white where to change")
+
+
 def marked(size: tuple[int, int], shapes: list[list[tuple[int, int]]], painted: Path | None) -> Image.Image:
     mask = Image.new("L", size)
     if painted:
@@ -164,9 +170,7 @@ def compared(photo: Image.Image, mask: Image.Image, result: Image.Image) -> Imag
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("photo", type=Path)
-    parser.add_argument("--box", type=box, action="append", default=[], metavar="L,T,R,B")
-    parser.add_argument("--polygon", type=polygon, action="append", default=[], metavar="'X,Y X,Y X,Y'")
-    parser.add_argument("--mask", type=Path, help="picture the size of the upright photo, white where to erase")
+    add_marks(parser)
     parser.add_argument("--output", "-o", type=Path, help="default: <photo>-erased beside the original")
     parser.add_argument("--preview", type=Path, help="write a copy with the marked area outlined, and stop")
     parser.add_argument("--compare", type=Path, help="also write before and after side by side")
