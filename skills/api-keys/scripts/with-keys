@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# with-keys — run one command with API keys from the macOS Keychain.
+#
+#   with-keys run NAME... -- command [args]   start command with those keys in its environment
+#   with-keys set NAME                        save a key; asks for it without showing it
+#   with-keys import FILE NAME...             copy named keys out of a .env file, which stays as it is
+#   with-keys check NAME...                   say which keys are saved, never their values
+#   with-keys remove NAME...                  delete saved keys
+#
+#   with-keys run OPENAI_API_KEY -- ./generate.py --prompt "a pier at dusk"
+#
+# Keys live in the login Keychain under the service "with-keys", one item per variable name, on
+# each Mac separately. A variable that is already exported wins over the saved one.
+#
+# In a Claude cloud session there is no Keychain. The key is a network secret on the environment,
+# which the proxy adds to requests after they leave the machine, so `run` passes a placeholder
+# and the same command works in both places.
+#
+# What this protects: keys stay out of files, shell history, process arguments and transcripts,
+# and out of every program except the one you name. It does not isolate them from other programs
+# running as you, which can ask the Keychain the same way.
+set -euo pipefail
+
+SERVICE=with-keys
+PLACEHOLDER=proxy-managed
+
+die() { echo "with-keys: $*" >&2; exit 1; }
+usage() { sed -n '2,/^set -euo/{/^#/s/^# \{0,1\}//p;}' "$0"; }
+
+check_name() {
+  [[ $1 =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || die "not a variable name: $1"
+}
+
+in_cloud() { [ "${CLAUDE_CODE_REMOTE:-}" = true ]; }
+
+need_keychain() {
+  command -v security >/dev/null || die "needs the macOS Keychain; in a cloud session, save the key as a network secret instead"
+}
+
+# Exit 44 means no such item. Anything else is the Keychain refusing, usually because it's locked.
+lookup() {
+  local status=0
+  security find-generic-password -s "$SERVICE" -a "$1" -w 2>/dev/null || status=$?
+  [ "$status" -eq 0 ] || [ "$status" -eq 44 ] ||
+    die "the Keychain refused (error $status); if it's locked, sign in at the Mac or run: security unlock-keychain"
+  return "$status"
+}
+
+# `security -i` takes the command on stdin, which keeps the key out of the process list. Its own
+# password prompt would too, but it cuts long keys short.
+store() {
+  local name=$1 value=$2 saved
+  [[ $value =~ ^[A-Za-z0-9._~+/=:-]+$ ]] || die "$name is empty or has characters an API key wouldn't; nothing saved"
+  printf 'add-generic-password -U -s %s -a %s -l "%s (with-keys)" -w "%s"\n' "$SERVICE" "$name" "$name" "$value" |
+    security -i >/dev/null || die "couldn't save $name"
+  saved=$(lookup "$name") || die "couldn't read $name back"
+  [ "$saved" = "$value" ] || die "$name didn't save correctly; run: with-keys set $name"
+  echo "saved $name"
+}
+
+# The last assignment of NAME in a .env file, without `export`, quotes or a trailing comment.
+from_file() {
+  local line value='' found=1 pattern="^[[:space:]]*(export[[:space:]]+)?$2[[:space:]]*=[[:space:]]*(.*)\$"
+  while IFS= read -r line || [ -n "$line" ]; do
+    [[ $line =~ $pattern ]] || continue
+    value=${BASH_REMATCH[2]%$'\r'}
+    case $value in
+      \"*) value=${value#\"}; value=${value%%\"*} ;;
+      \'*) value=${value#\'}; value=${value%%\'*} ;;
+      *) value=${value%%[[:space:]]*} ;;
+    esac
+    found=0
+  done <"$1"
+  printf %s "$value"
+  return "$found"
+}
+
+command=${1:-help}
+[ $# -eq 0 ] || shift
+
+case $command in
+  run)
+    names=()
+    while [ $# -gt 0 ] && [ "$1" != -- ]; do check_name "$1"; names+=("$1"); shift; done
+    [ "${#names[@]}" -gt 0 ] && [ $# -gt 1 ] || die "usage: with-keys run NAME... -- command [args]"
+    shift
+    for name in "${names[@]}"; do
+      [ -z "${!name:-}" ] || continue
+      if in_cloud; then
+        value=$PLACEHOLDER
+      else
+        need_keychain
+        value=$(lookup "$name") || { [ $? -eq 44 ] && die "$name isn't saved on this Mac; run: with-keys set $name"; exit 1; }
+      fi
+      export "$name=$value"
+    done
+    exec "$@" ;;
+  set)
+    [ $# -eq 1 ] || die "usage: with-keys set NAME"
+    check_name "$1"; need_keychain
+    [ -t 0 ] || die "run this in a terminal, so the key goes from you to the Keychain and nowhere else"
+    read -rsp "Paste $1, then press Return (it won't show): " value; echo
+    store "$1" "$value" ;;
+  import)
+    [ $# -ge 2 ] || die "usage: with-keys import FILE NAME..."
+    file=$1; shift
+    [ -r "$file" ] || die "can't read $file"
+    need_keychain
+    imported=0
+    for name in "$@"; do
+      check_name "$name"
+      if value=$(from_file "$file" "$name"); then store "$name" "$value"; imported=1
+      else echo "no $name in $file"; fi
+    done
+    [ "$imported" -eq 1 ] || die "nothing imported" ;;
+  check)
+    [ $# -ge 1 ] || die "usage: with-keys check NAME..."
+    need_keychain
+    missing=0
+    for name in "$@"; do
+      check_name "$name"
+      status=0; lookup "$name" >/dev/null || status=$?
+      case $status in
+        0) echo "$name: saved" ;;
+        44) echo "$name: not saved"; missing=1 ;;
+        *) exit 1 ;;
+      esac
+    done
+    exit "$missing" ;;
+  remove)
+    [ $# -ge 1 ] || die "usage: with-keys remove NAME..."
+    need_keychain
+    for name in "$@"; do
+      check_name "$name"
+      security delete-generic-password -s "$SERVICE" -a "$name" >/dev/null 2>&1 || die "couldn't remove $name; is it saved?"
+      echo "removed $name"
+    done ;;
+  help | --help | -h) usage ;;
+  *) die "unknown command: $command (try --help)" ;;
+esac

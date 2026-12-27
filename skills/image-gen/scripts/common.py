@@ -7,6 +7,7 @@ import hashlib
 import json
 import shlex
 import struct
+import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -79,20 +80,42 @@ def load_dotenv_file(path: Path) -> None:
         os.environ[key] = value
 
 
-def get_env_var(names: tuple[str, ...], hint_url: str) -> str:
-    load_dotenv_files()
-    for name in names:
-        api_key = os.environ.get(name)
-        if api_key:
-            return api_key
+def keychain_key(name: str) -> str | None:
+    """A key saved by the `api-keys` skill's `with-keys` on a Mac, or None."""
 
-    display_names = " or ".join(names)
-    dotenv_line = f"{names[0]}=your-key-here"
+    if sys.platform != "darwin":
+        return None
+    found = subprocess.run(
+        ["/usr/bin/security", "find-generic-password", "-s", "with-keys", "-a", name, "-w"],
+        capture_output=True,
+        text=True,
+    )
+    return found.stdout.strip() or None
+
+
+def first_exported(names: tuple[str, ...]) -> str | None:
+    return next((os.environ[name] for name in names if os.environ.get(name)), None)
+
+
+def get_env_var(names: tuple[str, ...], hint_url: str) -> str:
+    api_key = first_exported(names) or next(filter(None, map(keychain_key, names)), None)
+    if api_key:
+        return api_key
+
+    load_dotenv_files()
+    if api_key := first_exported(names):
+        return api_key
+
+    if os.environ.get("CLAUDE_CODE_REMOTE") == "true":
+        # The session's proxy swaps in the real key, saved as a network secret.
+        print(f"Using this cloud environment's network secret for {names[0]}", file=sys.stderr)
+        return "proxy-managed"
+
     error_exit(
-        f"{display_names} environment variable not set",
+        f"No key found for {' or '.join(names)}",
         "To fix, either:\n"
-        f"  1. Add to ~/.env:      {dotenv_line}\n"
-        f"  2. Or export in shell: export {dotenv_line}\n\n"
+        f"  1. On a Mac, save it with the api-keys skill: with-keys set {names[0]}\n"
+        f"  2. Or export {names[0]} in the shell that runs this\n\n"
         f"Get your API key at: {hint_url}",
     )
 

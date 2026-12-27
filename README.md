@@ -116,6 +116,7 @@ Claude loads these when the task matches the description.
 
 | Skill | Domain | Why experimental |
 |---|---|---|
+| `api-keys` | Give one command the API key it needs (OpenAI, Google Gemini, fal.ai, any provider) without reading a .env file or… | Tried on one Mac with a made-up key; no real use yet |
 | `arc-handoff` | Hand off an arc of work on its tracking issue, or pick up an arc another session left. | Generalised from a handoff skill in the user's other repositories; no eval yet. |
 | `budgeted-prototype` | Prototype a new idea inside a small token budget, then recommend stopping or continuing and lay out how a larger budget… | Written alongside one prototype run this way by hand; the skill itself has not been run and has no eval. |
 | `claude-as` | Run Claude Code under a different account with claude-as profiles. | New in this form: the profile layering has run on one machine with two accounts; side-agent launches are tested headless only. |

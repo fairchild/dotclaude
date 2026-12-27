@@ -60,11 +60,13 @@ jobs:
           done
           scripts/test-participant-contract.sh
           scripts/test-cloud-bootstrap.sh
+          bash skills/api-keys/tests/test.sh
           bash .claude-plugin/plugins/shipyard/scripts/watch.sh --self-test
           bash skills/agent-inbox/scripts/test-hooks.sh
           bash skills/claude-as/tests/test.sh
           python -m unittest discover -s skills/handoff/tests -v
           python skills/image-gen/scripts/check_protocol.py
+          python -m unittest discover -s skills/image-gen/tests -p test_keys.py
           python skills/consequential-check/scripts/consequential.py --self-test
           python skills/consequential-check/scripts/server.py --self-test
   package:
