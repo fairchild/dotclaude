@@ -63,6 +63,10 @@ Cloud sessions authenticate some hosts at the network proxy, which overwrites th
 - **TypeSafe (Jev)**: `api.typesafe.ai` is proxy-authenticated. `TYPESAFE_API_KEY=proxy-managed` is a placeholder so SDKs initialize; send it as `Authorization: Bearer proxy-managed`. Endpoints: `GET /v1/models`, `POST /v1/systemone` (spec at `/openapi.json`). A 401 means the environment's network secret is missing, not that the placeholder is wrong.
 - Printing a credential-named variable can trip the auto-mode classifier. To check it, compare instead of echoing: `[ "$TYPESAFE_API_KEY" = proxy-managed ] && echo match`.
 
+## API keys on a Mac
+
+API keys for tools (the `api-keys` skill) live in the login Keychain, one copy per Mac, saved by the user with `~/.claude/skills/api-keys/scripts/with-keys set NAME`. Run the one command that needs a key as `~/.claude/skills/api-keys/scripts/with-keys run NAME -- command`; the same line works in a cloud session, where it passes the placeholder. `with-keys check NAME` says whether a key is saved. A missing key is the user's to enter, in their own terminal, never in chat.
+
 ## Coordination, Scripts, and Memory
 
 - **Use agent-inbox for cross-agent coordination** when `.agents/inbox/*` is present or when the task benefits from explicit file-based messaging between agents.

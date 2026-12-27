@@ -123,7 +123,12 @@ It captures default, interaction, and mobile screenshots under `outputs/evaluati
 | Google | `GOOGLE_API_KEY` or `GEMINI_API_KEY` | https://aistudio.google.com/apikey |
 | fal.ai | `FAL_KEY` | https://fal.ai/dashboard/keys |
 
-Scripts read exported variables first, then simple `KEY=value` lines from `.env` in the current directory and `~/.env`.
+Scripts look for a key in this order, so nobody needs to open a `.env` file or paste a key:
+
+1. An exported variable.
+2. On a Mac, the login Keychain, where the `api-keys` skill's `with-keys set OPENAI_API_KEY` saves it.
+3. Simple `KEY=value` lines from `.env` in the current directory and `~/.env`.
+4. In a Claude cloud session, a placeholder. The real key is a network secret on the cloud environment, which the proxy adds to each request, so a blocked host or a rejected key means that secret is missing or wrong. The `api-keys` skill lists the settings for each provider.
 
 If `--output` is omitted, scripts save under `skills/image-gen/outputs/` by default. Override that with `IMAGE_GEN_OUTPUT_DIR` or `--output-dir`. The outputs directory is intentionally gitignored except for its README.
 
@@ -145,7 +150,7 @@ scripts/generate_openai.py --protocol
 scripts/check_protocol.py
 ```
 
-Generation may incur provider costs. If a key is missing or invalid, fix the env var rather than changing the script.
+Generation may incur provider costs. If a key is missing or invalid, fix where it is saved rather than changing the script.
 
 ## Output Handling
 
