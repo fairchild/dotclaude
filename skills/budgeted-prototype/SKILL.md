@@ -1,6 +1,6 @@
 ---
 name: budgeted-prototype
-description: Prototype a new idea inside a small token budget, then recommend stopping or continuing, and either way say how a larger budget would be best spent. Use when the user names a token budget ("something you can do in 200k tokens"), asks what a much bigger budget would buy, or wants a usable first version before committing to a build.
+description: Prototype a new idea inside a small token budget, then recommend stopping or continuing and lay out how a larger budget would be spent, so the user can choose. Use when the user names a token budget ("something you can do in 200k tokens"), asks what a much bigger budget would buy, or wants a usable first version before committing to a build.
 license: Apache-2.0
 metadata:
   status: experimental
@@ -47,7 +47,8 @@ experiments; failing that, in the tracking issue or backlog item, or in a file b
 ```markdown
 # <Idea>: wrap-up
 
-**Recommendation:** stop | continue, and the reason in one sentence.
+**Recommendation:** stop | continue, and the reason in one sentence. For stop, say which kind: didn't
+work, not worth the cost, or needs use first.
 **Open question:** what only use can answer. Worth building further if <something countable>; look
 on <date>.
 **Try it:** the command or link, and what you should see.
