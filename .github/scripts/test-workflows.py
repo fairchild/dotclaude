@@ -6,6 +6,7 @@
 """Protect workflow wiring; run with uv run --script .github/scripts/test-workflows.py."""
 
 from pathlib import Path
+import tomllib
 import unittest
 
 import yaml
@@ -20,6 +21,23 @@ def workflow(name: str) -> dict:
 
 
 class WorkflowContractTests(unittest.TestCase):
+    def test_worker_build_and_deploy_use_the_locked_bun(self) -> None:
+        root = WORKFLOWS.parents[1]
+        bun, = tomllib.loads((root / "mise.lock").read_text())["tools"]["bun"]
+        for filename, jobs in (
+            ("ci.yml", ("webui", "deploy-skills", "deploy-webui")),
+            ("verify-skill-server.yml", ("package", "browser")),
+        ):
+            for job in jobs:
+                with self.subTest(workflow=filename, job=job):
+                    steps = workflow(filename)["jobs"][job]["steps"]
+                    pins = [
+                        step["with"]["bun-version"]
+                        for step in steps
+                        if step.get("uses", "").startswith("oven-sh/setup-bun@")
+                    ]
+                    self.assertEqual(pins, [bun["version"]])
+
     def test_cloud_bundle_only_ever_publishes_main(self) -> None:
         # Every cloud environment installs this asset. workflow_dispatch can run from
         # any ref, so the checkout has to name main instead of trusting the trigger.

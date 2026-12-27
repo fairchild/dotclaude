@@ -83,7 +83,8 @@ without shims on `PATH`, and pass `GITHUB_TOKEN` in CI.
 mise trusts a config by path, so every new worktree starts untrusted and a file with `[env]`, hooks or templates won't
 load. `scripts/setup` is therefore plain bash that trusts the repo's known configs by name (plus the checkout's own
 `mise.local.toml`), fails on an unknown committed config so it gets reviewed first, then runs
-`MISE_LOCKED=1 mise install`. The `setup` task and whatever creates worktrees both call it.
+`mise install --locked` with the project tool names so a developer's private tools stay out of the install.
+The `setup` task and whatever creates worktrees both call it.
 
 ## Env: layered and redacted
 
@@ -110,10 +111,9 @@ touching a workflow.
 
 ## Machine-wide config
 
-A dotfiles repo that manages global tools keeps a public `conf.d` fragment and a committed lockfile, and leaves
-`~/.config/mise/config.toml` private. Rarely used tools stay pinned and locked with `lazy = true`.
-[references/global-config.md](references/global-config.md) has the layout, the lockfile handling and the machine
-settings; read it before changing global mise config.
+Keep the public tool list and lock separate from private global configuration. A lazy tool installs on demand.
+Use an isolated locked installer to enforce the public lock on first use without affecting private tools.
+Read [references/global-config.md](references/global-config.md) before changing global mise config.
 
 ## Left out on purpose
 
