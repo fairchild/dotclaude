@@ -2,7 +2,8 @@
 
 An add-on to [`cloudcompute`](../cloudcompute/README.md) for someone who runs their own inbox: a
 server that keeps GitHub events, email and webhooks in order, for agents to read. With it, "what
-came in on pull request 42?" works in any session.
+came in on pull request 42?" works in any session. There is no public release of that server yet, so
+this is only useful if you already have one.
 
 ```
 /plugin install cloudcompute-inbox --marketplace fairchild/dotclaude
