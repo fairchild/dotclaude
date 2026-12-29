@@ -21,6 +21,7 @@ const templateDir = dirname(fileURLToPath(import.meta.url));
 const base = new URL(options.baseUrl);
 if (!["https:", "http:"].includes(base.protocol) || base.username || base.password || base.pathname !== "/" || base.search || base.hash) throw new Error("base-url must be an HTTP(S) origin");
 const origin = base.origin;
+const hosted = origin === HOSTED_ORIGIN;
 const source = sourceLinks(options);
 const sourceDate = snapshotDate(options.sourceDate);
 const root = realpathSync(options.root);
@@ -132,7 +133,7 @@ ${sitemapUrls.map(loc => `<url><loc>${xml(loc)}</loc>${lastmod}</url>`).join("\n
 
 ${asMarkdown(intro.body)}
 
-## Connect through MCP
+${hosted ? ADD_TO_CLAUDE.markdown : ""}## Connect through MCP
 
 Endpoint: ${origin}/mcp
 
@@ -182,6 +183,7 @@ ${portable.map(({ entry }) => `- [${entry.frontmatter.name}](/skill/${encodeURIC
       .replaceAll("{{TOTAL}}", String(catalog.skills.length))
       .replaceAll("{{MACHINE_BOUND}}", excluded.map((s) => String(s.entry.frontmatter.name)).join(", ") || "none")
       .replaceAll("{{SKILL_ROWS}}", rows)
+      .replaceAll("{{ADD_TO_CLAUDE}}", hosted ? ADD_TO_CLAUDE.html : "")
       .replaceAll("{{IMPLEMENTATION}}", source?.implementation ? ` · <a href="${escapeHtml(source.implementation)}">Implementation source ↗</a>` : "")
       .replaceAll("{{BUILT_FROM}}", source ? `Built from <a href="${escapeHtml(source.repository)}">${escapeHtml(source.label)}</a>. ` : "")
       .replaceAll("{{SNAPSHOT}}", `snapshot${sourceDate ? ` ${sourceDate}` : ""}${shortSha ? ` · ${source?.commit ? `<a href="${escapeHtml(source.commit)}">${escapeHtml(shortSha)}</a>` : escapeHtml(shortSha)}` : ""}`),
@@ -233,6 +235,23 @@ function snapshotDate(value?: string): string | undefined {
   // The calendar date as the committer wrote it, which is what `git log` shows.
   return /^\d{4}-\d{2}-\d{2}/.exec(value)?.[0] ?? new Date(time).toISOString().slice(0, 10);
 }
+
+/** The plugin connects to this origin and no other, so a snapshot served elsewhere leaves it out. */
+const HOSTED_ORIGIN = "https://skills.cloudcompute.com";
+const PLUGIN_INSTALL = "/plugin install cloudcompute --marketplace fairchild/dotclaude";
+const PLUGIN_README = "https://github.com/fairchild/dotclaude/blob/main/.claude-plugin/plugins/cloudcompute/README.md";
+const ADD_TO_CLAUDE = {
+  html: `<section class="mcp-connect" aria-labelledby="add-to-claude"><h2 id="add-to-claude">Add it to Claude</h2>
+<p>Paste this into Claude Code, then describe what you are about to do. Claude finds a skill that fits and follows it. You need no account.</p>
+<pre><code>${PLUGIN_INSTALL}</code></pre>
+<p class="meta"><a href="${PLUGIN_README}">What the plugin adds, and how to install it on claude.ai</a></p></section>
+`,
+  markdown: `## Add it to Claude
+
+In Claude Code, \`${PLUGIN_INSTALL}\` connects this library. The [plugin's README](${PLUGIN_README}) says what else it adds and how to install it on claude.ai.
+
+`,
+};
 
 type Copy = Array<string | { text: string; href: string }>;
 /** The landing page and llms.txt both open with this copy, differing only in format. */
