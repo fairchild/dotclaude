@@ -191,8 +191,8 @@
   apply(input.value);
   // Landing focus is for keyboards; a touch keyboard opening unasked is not help.
   if (!location.hash && !matchMedia("(pointer: coarse)").matches) {
-    const back = performance.getEntriesByType("navigation")[0]?.type === "back_forward";
-    input.focus({ preventScroll: back });
+    // On a short window the field sits below the fold, and the page should open at its top.
+    input.focus({ preventScroll: true });
     input.select();
   }
 })();

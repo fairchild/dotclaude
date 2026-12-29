@@ -306,3 +306,18 @@ test.describe("on a touch device", () => {
     await expect(copyButton(page)).not.toBeFocused();
   });
 });
+
+test("the home page's line for Claude Code copies whole, at any size and theme", async ({ page }, testInfo) => {
+  await page.goto("/");
+  const box = page.getByRole("region", { name: "Add it to Claude Code" });
+  for (const width of [1280, 390]) for (const colorScheme of ["light", "dark"] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ colorScheme });
+    await expect(box).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`home-${width}-${colorScheme}.png`) });
+  }
+  await box.getByRole("button", { name: "Copy" }).click();
+  await expect(box.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("/plugin install cloudcompute --marketplace fairchild/dotclaude");
+});
