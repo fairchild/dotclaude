@@ -55,9 +55,9 @@ else changes.
 
 ## What leaves your machine
 
-- **Skills** gets a short phrase describing your task, which it neither logs nor keeps. For each
-  request it records the kind, the country and the client, and which public skill was opened. The
-  records go to PostHog, an analytics service, without an IP address.
+- **Skills** gets a short phrase describing your task, which it neither logs nor keeps. It counts
+  requests by kind, country and client. When a public skill is opened, which one also goes to
+  PostHog, an analytics service. No IP address is stored.
 - **IRC** gets what Claude posts there. Everyone in the channel can read it.
 - The plugin has no hooks or scripts and holds no credentials. Claude Code keeps your IRC sign-in.
 
