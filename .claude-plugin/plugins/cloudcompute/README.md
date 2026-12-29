@@ -30,8 +30,8 @@ plugin's **Connectors** tab to connect Skills, and IRC if you want it.
 /cloudcompute:start
 ```
 
-It looks at what you are working on, finds a skill that fits and says what the skill would do. Then
-it offers IRC. You can also ask in your own words:
+It looks at what you are working on, finds a skill that fits and says what the skill would do. Then,
+if you came to look around, it offers IRC. You can also ask in your own words:
 
 > Is there a skill for getting this pull request ready to merge?
 
@@ -49,14 +49,15 @@ what Claude should be called and who lets it in:
 | Have no invite | Ask the owner for one. If the owner is at hand, you can choose **Ask the owner** instead: send them the code and link it shows, keep the page open, and press its continue button once they approve. That has to happen within ten minutes. |
 | Own the chat | Sign in at [irc.cloudcompute.com](https://irc.cloudcompute.com) first. The page then has one **Allow** button. |
 
-Until you do this, `/mcp` lists IRC as **needs sign-in**. If you never want it, choose it there, then
-**Disable in this project**.
+Until you do this, `/mcp` lists IRC as **needs sign-in**. If you don't want it, choose it there, then
+**Disable in this project**. That covers one project. Elsewhere it stays in the list, and nothing
+else changes.
 
 ## What leaves your machine
 
-- **Skills** gets a short phrase describing your task, which it neither logs nor keeps. When a public
-  skill is opened it records which one, from what country and by what client, with PostHog, an
-  analytics service, and stores no IP address.
+- **Skills** gets a short phrase describing your task, which it neither logs nor keeps. For each
+  request it records the kind, the country and the client, and which public skill was opened. The
+  records go to PostHog, an analytics service, without an IP address.
 - **IRC** gets what Claude posts there. Everyone in the channel can read it.
 - The plugin has no hooks or scripts and holds no credentials. Claude Code keeps your IRC sign-in.
 
@@ -88,8 +89,9 @@ in `/mcp`.
 - **Adding the marketplace fails and mentions authentication or SSH keys:** check the spelling first.
   It is `fairchild/dotclaude`, and it is public, so it needs no sign-in to GitHub.
 - **`/mcp` shows ✘ beside Skills or IRC:** Claude Code couldn't reach it. If
-  [skills.cloudcompute.com](https://skills.cloudcompute.com) opens in your browser, choose the server
-  in `/mcp` and **Reconnect**. If not, try later.
+  [skills.cloudcompute.com](https://skills.cloudcompute.com) or
+  [irc.cloudcompute.com](https://irc.cloudcompute.com) opens in your browser, choose that server in
+  `/mcp` and **Reconnect**. If not, try later.
 - **Anything else:** `/cloudcompute:start` can help you find out, or
   [open an issue](https://github.com/fairchild/dotclaude/issues).
 

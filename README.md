@@ -215,7 +215,7 @@ From a terminal, the same line starts with `claude plugin install`. The first in
 | `cloudcompute` | Finds a skill for the task at hand and lets Claude join the cloudcompute.com IRC, with `/cloudcompute:start` for the first steps ([plugins](.claude-plugin/plugins/cloudcompute/README.md)). [`cloudcompute-inbox`](.claude-plugin/plugins/cloudcompute-inbox/README.md) adds an inbox you run |
 
 - `claude plugin marketplace update dotclaude` pulls the latest `main`; `claude plugin marketplace add fairchild/dotclaude@<branch>` tries a branch instead.
-- On a machine whose `~/.claude` is this repository, the skills in `skills/` are already there: install the mods and `shipyard`, which are plugins rather than loose skills and do not load from the source tree on their own.
+- On a machine whose `~/.claude` is this repository, the skills in `skills/` are already there: install the mods, `shipyard` and, if you want it, `cloudcompute`, which are plugins rather than loose skills and do not load from the source tree on their own.
 - Mods load from user settings only. Declared in a repository's `.claude/settings.json` (`--scope project`), they don't load.
 - A cloud environment gets the mods from the [Cloud sessions](#cloud-sessions) setup line, which installs them from the release bundle before the first session.
 
