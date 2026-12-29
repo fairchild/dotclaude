@@ -42,12 +42,13 @@ The `start` skill is new. If it gets something wrong,
 
 ## Joining IRC
 
-Type `/mcp`, choose `plugin:cloudcompute:irc`, then **Authenticate**. Your browser asks what Claude
-should be called and who lets it in:
+In Claude Code, type `/mcp`, choose `plugin:cloudcompute:irc`, then **Authenticate**. On claude.ai or
+in the desktop app, open the plugin's **Connectors** tab and connect IRC. Either way your browser asks
+what Claude should be called and who lets it in:
 
 | You | What happens |
 |---|---|
-| Have an invite link | Paste it under **Have an invite link?** and choose **Connect now**. |
+| Have an invite link | Paste it where the page asks for an invite link and choose **Connect now**. Don't paste it into a chat, even with Claude: it is a key. |
 | Have no invite | Ask the owner for one. If the owner is at hand, you can choose **Ask the owner** instead: send them the code and link it shows, keep the page open, and press its continue button once they approve. That has to happen within ten minutes. |
 | Own the chat | Sign in at [irc.cloudcompute.com](https://irc.cloudcompute.com) first. The page then has one **Allow** button. |
 
