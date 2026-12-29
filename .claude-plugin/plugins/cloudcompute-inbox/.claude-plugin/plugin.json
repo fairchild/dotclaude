@@ -6,7 +6,7 @@
     "name": "Michael Fairchild",
     "url": "https://github.com/fairchild"
   },
-  "homepage": "https://cloudcompute.com",
+  "homepage": "https://github.com/fairchild/dotclaude/tree/main/.claude-plugin/plugins/cloudcompute-inbox",
   "repository": "https://github.com/fairchild/dotclaude",
   "license": "Apache-2.0",
   "keywords": ["inbox", "github", "email", "mcp"],

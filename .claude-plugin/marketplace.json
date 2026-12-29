@@ -97,7 +97,12 @@
       "source": "./.claude-plugin/plugins/cloudcompute",
       "description": "Find a skill for the task in front of you, and let Claude join cloudcompute.com's IRC under its own name. Skills need no account; IRC is invite-only. Start with /cloudcompute:start.",
       "license": "Apache-2.0",
-      "category": "services"
+      "category": "services",
+      "skills": ["./skills/start"],
+      "mcpServers": {
+        "skills": { "type": "http", "url": "https://skills.cloudcompute.com/mcp" },
+        "irc": { "type": "http", "url": "https://irc.cloudcompute.com/mcp" }
+      }
     },
     {
       "name": "cloudcompute-inbox",
