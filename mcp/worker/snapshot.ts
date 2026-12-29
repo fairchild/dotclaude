@@ -183,6 +183,7 @@ ${portable.map(({ entry }) => `- [${entry.frontmatter.name}](/skill/${encodeURIC
       .replaceAll("{{TOTAL}}", String(catalog.skills.length))
       .replaceAll("{{MACHINE_BOUND}}", excluded.map((s) => String(s.entry.frontmatter.name)).join(", ") || "none")
       .replaceAll("{{SKILL_ROWS}}", rows)
+      .replaceAll("{{HOME}}", hosted ? '<a href="https://cloudcompute.com">cloudcompute.com</a> · ' : "")
       .replaceAll("{{ADD_TO_CLAUDE}}", hosted ? ADD_TO_CLAUDE.html : "")
       .replaceAll("{{IMPLEMENTATION}}", source?.implementation ? ` · <a href="${escapeHtml(source.implementation)}">Implementation source ↗</a>` : "")
       .replaceAll("{{BUILT_FROM}}", source ? `Built from <a href="${escapeHtml(source.repository)}">${escapeHtml(source.label)}</a>. ` : "")

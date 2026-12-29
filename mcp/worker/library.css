@@ -10,7 +10,7 @@ nav,.eyebrow,button,summary,footer,.meta { font:12px/1.6 "JetBrains Mono",monosp
 nav { padding:30px 0; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:20px; }
 nav a { text-decoration:none; } .meta { color:var(--muted); }
 header { padding:52px 0 28px; }
-.eyebrow { color:var(--accent); letter-spacing:.12em; text-transform:uppercase; margin:0 0 14px; }
+.eyebrow { color:var(--accent); letter-spacing:.12em; text-transform:uppercase; margin:0 0 14px; } .eyebrow a { text-transform:none; letter-spacing:0; }
 h1 { font-weight:500; font-size:clamp(32px,5vw,50px); letter-spacing:-.035em; line-height:1.15; margin:0 0 22px; overflow-wrap:anywhere; }
 .description { font-size:21px; line-height:1.55; color:var(--muted); max-width:65ch; margin:0 0 22px; }
 .intro { max-width:65ch; margin:0 0 18px; }

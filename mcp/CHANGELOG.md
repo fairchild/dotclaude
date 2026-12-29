@@ -17,8 +17,8 @@ tarball as the `skill-server-v<version>` GitHub release, so the newest
 ### Added
 
 - The library's home page and `/llms.txt` say how to add it to Claude: one line
-  that installs the `cloudcompute` plugin. A snapshot built for another address
-  leaves it out.
+  that installs the `cloudcompute` plugin. The page also links back to
+  cloudcompute.com. A snapshot built for another address leaves both out.
 
 ### Changed
 
