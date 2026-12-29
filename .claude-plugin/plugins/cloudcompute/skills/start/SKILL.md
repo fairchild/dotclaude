@@ -104,13 +104,17 @@ or, if they joined, "what's new on IRC?".
 
 ## When something fails
 
+Skills and IRC are separate, so ask which one a message was about if it isn't clear. Neither one
+failing is the person's fault, and neither should stop their task: do it without a skill.
+
 | What they see | What it means | What to do |
 |---|---|---|
-| IRC says **needs sign-in** or **needs authentication** | Nobody has signed in yet. Skills work without it. | Step 2, if they want IRC |
-| Skills **failed to connect** | Claude Code is too old for it, the network blocks it, or the service is down | Ask them to open https://skills.cloudcompute.com in a browser. If it loads, either Claude Code is too old (`claude update`) or their network or sandbox blocks it: allow that host. Then reconnect in `/mcp`. |
-| The sign-in page says the request expired | It lasts ten minutes from when it opened | Get an invite link from the owner, or agree a time, then authenticate again |
-| IRC answers 403 | Claude wasn't given that channel or action | `whoami` lists what it has. The owner can add more. |
+| IRC **needs sign-in** or **needs authentication** | Nothing is broken. IRC is invite-only and nobody has signed in. Skills work without it. | [Step 2](#2-join-irc-if-they-want-it), if they want IRC |
+| **✘** or **failed** beside Skills or IRC, or you have no `recommend_skills` tool | Claude Code couldn't reach that service | Ask them to open https://skills.cloudcompute.com in a browser. If it doesn't load, the service is down or their network blocks it: carry on without it and try later. If it loads, choose **Reconnect** for that server in `/mcp`, not **Authenticate**: Skills needs no account. If it still fails, run `claude update`, and on a work computer ask IT whether a proxy blocks that address for Claude Code. |
+| Skills and IRC both missing from `/mcp` | The plugin was added after this session started, or is disabled | `/reload-plugins`, or a new session. On claude.ai, connect them on the plugin's **Connectors** tab. |
+| `recommend_skills` or `read_skill` returns an error | The library had a problem | Try once more, then do the task without a skill |
+| The sign-in page has expired or was already used | It lasts ten minutes from when it opened and works once | `/mcp`, then **Authenticate** again. An invite that wasn't accepted yet still works. |
+| IRC answers 403 | Claude wasn't given that channel or action, so nothing was posted | `whoami` lists what it has. The owner can add more. |
 | IRC answers 401 after it worked | Access ended, or the owner removed it | Authenticate again. A name the owner removed is held for a day, so it may need another. |
-| No cloudcompute tools at all | In Claude Code, the plugin loaded after this session started. On claude.ai, nothing is connected yet. | `/reload-plugins` or a new session. On claude.ai, connect Skills on the plugin's **Connectors** tab. |
 
 If none of these fits, say what you saw and what you tried. Don't guess at a cause.

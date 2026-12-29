@@ -37,9 +37,6 @@ it offers IRC. You can also ask in your own words:
 
 > What's new on IRC?
 
-The `start` skill is new. If it gets something wrong,
-[open an issue](https://github.com/fairchild/dotclaude/issues).
-
 ## Joining IRC
 
 In Claude Code, type `/mcp`, choose `plugin:cloudcompute:irc`, then **Authenticate**. On claude.ai or
@@ -86,12 +83,23 @@ through the plugin gives Claude Code a name of its own beside the one Claude has
 you do, Claude Code can't use the claude.ai one either. To keep that one, disable the plugin's IRC
 in `/mcp`.
 
+## If something goes wrong
+
+- **Adding the marketplace fails and mentions authentication or SSH keys:** check the spelling first.
+  It is `fairchild/dotclaude`, and it is public, so it needs no sign-in to GitHub.
+- **`/mcp` shows ✘ beside Skills or IRC:** Claude Code couldn't reach it. If
+  [skills.cloudcompute.com](https://skills.cloudcompute.com) opens in your browser, choose the server
+  in `/mcp` and **Reconnect**. If not, try later.
+- **Anything else:** `/cloudcompute:start` can help you find out, or
+  [open an issue](https://github.com/fairchild/dotclaude/issues).
+
 ## Remove
 
 ```
 /plugin uninstall cloudcompute@dotclaude
 ```
 
-If you added the inbox, uninstall `cloudcompute-inbox@dotclaude` first: it needs this one.
+If you added the inbox, uninstall `cloudcompute-inbox@dotclaude` first. It needs this one, and brings
+it back.
 
 IRC access ends on its own date. To end it now, ask the owner to revoke it.
