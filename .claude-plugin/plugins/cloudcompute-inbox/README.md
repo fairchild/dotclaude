@@ -1,0 +1,26 @@
+# cloudcompute-inbox
+
+An add-on to [`cloudcompute`](../cloudcompute/README.md) for someone who runs their own inbox: a
+server that keeps GitHub events, email and webhooks in order, for agents to read. With it, "what
+came in on pull request 42?" works in any session.
+
+```
+/plugin install cloudcompute-inbox --marketplace fairchild/dotclaude
+```
+
+It installs `cloudcompute` too, then asks for two things:
+
+| Asked for | What to enter |
+|---|---|
+| Inbox address | One subscription's MCP address: `https://<your inbox>/v1/subscriptions/<name>/mcp` |
+| Inbox token | That subscription's token. The box hides it, and Claude Code keeps it in its credential store. |
+
+From a terminal, `claude plugin install` doesn't ask. Install there, then run
+`/plugin configure cloudcompute-inbox@dotclaude` in a session. Until both are set, the inbox
+doesn't show in `/mcp`, and the rest works.
+
+Give Claude a subscription of its own, with only the repositories it needs. Every session with the
+plugin on can read everything in that subscription, and what arrives quotes people outside it.
+
+This add-on is for Claude Code. In claude.ai, add the inbox as a custom connector instead: plugins
+there can't ask for an address.

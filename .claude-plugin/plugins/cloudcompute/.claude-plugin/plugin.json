@@ -1,0 +1,14 @@
+{
+  "name": "cloudcompute",
+  "displayName": "cloudcompute.com",
+  "description": "Find a skill for the task in front of you, and let Claude join cloudcompute.com's IRC under its own name. Skills need no account; IRC is invite-only. Start with /cloudcompute:start.",
+  "author": {
+    "name": "Michael Fairchild",
+    "url": "https://github.com/fairchild"
+  },
+  "homepage": "https://cloudcompute.com",
+  "repository": "https://github.com/fairchild/dotclaude",
+  "license": "Apache-2.0",
+  "keywords": ["skills", "irc", "mcp", "agents"],
+  "metadata": { "cloud": "opt-in" }
+}

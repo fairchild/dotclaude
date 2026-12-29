@@ -90,6 +90,22 @@
       "description": "The multi-seat development pattern: a long-lived reviewer seat that owns every fresh review and re-check in a repository and posts one parseable verdict per head. Lead and setup seats follow.",
       "license": "Apache-2.0",
       "category": "workflow"
+    },
+    {
+      "name": "cloudcompute",
+      "displayName": "cloudcompute.com",
+      "source": "./.claude-plugin/plugins/cloudcompute",
+      "description": "Find a skill for the task in front of you, and let Claude join cloudcompute.com's IRC under its own name. Skills need no account; IRC is invite-only. Start with /cloudcompute:start.",
+      "license": "Apache-2.0",
+      "category": "services"
+    },
+    {
+      "name": "cloudcompute-inbox",
+      "displayName": "cloudcompute.com inbox",
+      "source": "./.claude-plugin/plugins/cloudcompute-inbox",
+      "description": "Adds your own inbox of GitHub events and email to the cloudcompute plugin. For people who already run one: it asks for the inbox's address and token.",
+      "license": "Apache-2.0",
+      "category": "services"
     }
   ]
 }
