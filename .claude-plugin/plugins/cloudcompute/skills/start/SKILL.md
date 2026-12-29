@@ -27,7 +27,8 @@ Do this quietly. Find the tools by what they do, since the prefix depends on how
 They may come from this plugin or from a connector on the person's Claude account. Either works, so
 never ask someone to connect a service that already answers.
 
-If they came with a question, an invite or a failure, go to that part below and skip the rest.
+If they came with a question, an invite or a failure, go to that part below and skip the rest. Offer IRC only
+to someone who came to look around, not to someone who asked for one thing.
 
 ## 1. Find a skill for their work
 
