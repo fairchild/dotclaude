@@ -24,6 +24,8 @@ export const CASES: Case[] = [
   { task: "pin the tool versions in this project", want: ["miser"] },
   { task: "what did I spend my claude time on last week", want: ["analyze-usage"] },
   { task: "improve our README for newcomers", want: ["copy-review"] },
+  { task: "write tests for my web app", want: ["webapp-testing"] },
+  { task: "rewrite my README", want: ["copy-review"] },
   { task: "book a flight to Lisbon", want: [] },
   { task: "write a haiku about autumn", want: [] },
   { task: "plan a birthday dinner for eight", want: [] },

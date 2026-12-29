@@ -241,14 +241,25 @@ const HOSTED_ORIGIN = "https://skills.cloudcompute.com";
 const PLUGIN_INSTALL = "/plugin install cloudcompute --marketplace fairchild/dotclaude";
 const PLUGIN_README = "https://github.com/fairchild/dotclaude/blob/main/.claude-plugin/plugins/cloudcompute/README.md";
 const ADD_TO_CLAUDE = {
+  // The command breaks only before the flag, and Copy shows only where a script can copy.
   html: `<section class="mcp-connect" aria-labelledby="add-to-claude"><h2 id="add-to-claude">Add it to Claude</h2>
-<p>Paste this into Claude Code, then describe what you are about to do. Claude finds a skill that fits and follows it. You need no account.</p>
-<pre><code>${PLUGIN_INSTALL}</code></pre>
-<p class="meta"><a href="${PLUGIN_README}">What the plugin adds, and how to install it on claude.ai</a></p></section>
+<p>Paste this into Claude Code:</p>
+<div class="install-row"><pre><code id="plugin-install">${PLUGIN_INSTALL.replace(/--.*/, '<span class="nowrap">$&</span>')}</code></pre><button type="button" id="copy-plugin" aria-live="polite" hidden>Copy</button></div>
+<p>Then type <code>/cloudcompute:start</code>. Claude looks at what you are working on and finds a skill for it. You need no account.</p>
+<p>The plugin also adds an invite-only chat for people and their agents, which you can ignore. <a href="${PLUGIN_README}">What it adds, and how to install it on claude.ai</a></p>
+<script>{
+  const button = document.getElementById("copy-plugin");
+  button.hidden = !navigator.clipboard;
+  button.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(document.getElementById("plugin-install").textContent); button.textContent = "Copied"; }
+    catch { button.textContent = "Can't copy here"; }
+    setTimeout(() => { button.textContent = "Copy"; }, 2000);
+  });
+}</script></section>
 `,
   markdown: `## Add it to Claude
 
-In Claude Code, \`${PLUGIN_INSTALL}\` connects this library. The [plugin's README](${PLUGIN_README}) says what else it adds and how to install it on claude.ai.
+In Claude Code, \`${PLUGIN_INSTALL}\` connects this library, and \`/cloudcompute:start\` finds a skill for the work in hand. The [plugin's README](${PLUGIN_README}) says what else it adds and how to install it on claude.ai.
 
 `,
 };

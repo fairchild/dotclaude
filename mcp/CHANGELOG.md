@@ -20,6 +20,12 @@ tarball as the `skill-server-v<version>` GitHub release, so the newest
   that installs the `cloudcompute` plugin. A snapshot built for another address
   leaves it out.
 
+### Changed
+
+- `recommend_skills` asks for a few words about the task instead of a sentence or
+  two. It matches words, so a longer description scored the right skill lower and
+  could find nothing.
+
 ## [0.1.0-rc.8] - 2026-12-27
 
 ### Added

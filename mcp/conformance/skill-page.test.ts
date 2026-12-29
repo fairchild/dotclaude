@@ -87,7 +87,7 @@ describe("skill reading and installation", () => {
 
       buildSnapshot({ root: fixtures, out: join(root, "hosted"), baseUrl: "https://skills.cloudcompute.com" });
       for (const path of ["index.html", "llms.txt"]) {
-        expect(readFileSync(join(root, "hosted/public", path), "utf8")).toContain("/plugin install cloudcompute --marketplace fairchild/dotclaude");
+        expect(readFileSync(join(root, "hosted/public", path), "utf8").replace(/<[^>]+>/g, "")).toContain("/plugin install cloudcompute --marketplace fairchild/dotclaude");
         expect(readFileSync(join(root, "bare/public", path), "utf8")).not.toContain("/plugin install");
       }
 
