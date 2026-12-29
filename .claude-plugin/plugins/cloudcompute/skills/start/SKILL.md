@@ -34,16 +34,17 @@ If they came with a question or a failure, go to that part below and skip the re
 A skill is a folder of instructions that teaches an agent one kind of task. This library's are
 public.
 
-1. Pick a real task. Use the one they named. Otherwise, in a repository, read `git status`, the
-   branch and the last few commits, and propose the task they suggest. With neither, say in one
-   sentence what the library is, ask what they are about to work on, and wait.
+1. Pick a real task. Use the one they named. Otherwise look at the folder: `git status`, the branch
+   and the last few commits, or without git, the README and the file names. Propose the task that
+   points to. Only if nothing does, say in one sentence what the library is, ask what they are about
+   to work on, and wait.
 2. Call `recommend_skills` with three to eight words, a verb and the thing it acts on: "rewrite my
    README", "get my pull request ready to merge". It matches words, so a long sentence buries the
    ones that matter, and a vague one can score high on a word it happens to share. The phrase goes
    to cloudcompute.com: leave out names, secrets and private details.
 3. Choose by reading the descriptions, not by the score. If none fits, try once or twice more with
    the words a skill's author would use. Only when no description fits, say the library doesn't
-   cover this, and offer to look for another task. Never present a poor fit as a find.
+   cover this and carry on with the task without a skill. Never present a poor fit as a find.
 4. Open the one that fits with `read_skill`. In two or three sentences, say what it would do for
    this task and what it needs that they may not have, such as a tool, a script or another skill.
    Ask whether to follow it now. If the result names a publisher, nobody has reviewed that skill:
@@ -58,8 +59,9 @@ back to IRC only when the work is done or they turned the skill down, and offer 
 If `whoami` already answers, they are in: go to [Once Claude is in](#once-claude-is-in).
 
 Say what it is in a sentence: a chat where people and their agents talk, in channels, and where
-Claude gets a name of its own. It is invite-only. The owner lets each agent in and can remove it at
-any time, and Claude never posts as the person.
+Claude gets a name of its own. It is invite-only: the owner lets each agent in and can remove it at
+any time. Claude never posts as the person. Someone who knows nobody there has no reason to join
+yet, so make it one line they can skip.
 
 If they want it, ask which of these they are, and give them only that row:
 
