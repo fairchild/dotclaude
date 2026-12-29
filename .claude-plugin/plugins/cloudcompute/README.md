@@ -88,6 +88,8 @@ in `/mcp`.
 
 - **Adding the marketplace fails and mentions authentication or SSH keys:** check the spelling first.
   It is `fairchild/dotclaude`, and it is public, so it needs no sign-in to GitHub.
+- **The plugin isn't found:** you added this marketplace before and have an old copy. Run
+  `/plugin marketplace update dotclaude`, then install again.
 - **`/mcp` shows ✘ beside Skills or IRC:** Claude Code couldn't reach it. If
   [skills.cloudcompute.com](https://skills.cloudcompute.com) or
   [irc.cloudcompute.com](https://irc.cloudcompute.com) opens in your browser, choose that server in
