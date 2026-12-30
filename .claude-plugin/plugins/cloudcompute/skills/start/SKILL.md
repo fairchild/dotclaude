@@ -2,6 +2,7 @@
 name: start
 description: A short tour of the cloudcompute.com skills library, needed once. Says what the plugin gives you, then finds a skill for your job. Use when someone has just installed the cloudcompute plugin, asks what it is or what it can do, or finds that its skills server won't connect.
 argument-hint: "[what you're working on]"
+allowed-tools: mcp__plugin_cloudcompute_skills__recommend_skills mcp__plugin_cloudcompute_skills__read_skill
 license: Apache-2.0
 metadata:
   status: experimental
@@ -28,11 +29,9 @@ this:
 
 > **This plugin gives me a library of skills from cloudcompute.com.** A skill is a how-to that I
 > follow for one kind of work, like reviewing a pull request or tightening a README. It's public and
-> needs no account.
+> needs no account. To search it I send a few words about the job, not your files.
 >
 > Now I'll look for one that fits *their job*, tell you what it would do, and ask before I use it.
->
-> You won't need this command again. Whenever you want one, just ask: "is there a skill for this?"
 
 Put their job in the second part in a few words. If they named none, say instead that you'll look at
 this folder and suggest one. Then go on in the same reply.
@@ -53,15 +52,19 @@ on the person's Claude account, and either works.
 3. Choose by reading the descriptions, not by the score. If none fits, try once or twice more with
    the words a skill's author would use. Only when no description fits, say the library doesn't
    cover this and carry on with the job without a skill. Never present a poor fit as a find.
-4. Open the one that fits with `read_skill`. Name it, then say in two or three sentences what would
-   be different about the work with it, on this job in particular, and what it needs that they may
-   not have, such as a tool, a script or another skill. Ask whether to follow it now. If the result
-   names a publisher, nobody has reviewed that skill: say so first.
+4. Open the one that fits with `read_skill`, then look at the thing they want worked on. The offer has
+   to come from their own work: name the skill, and in two or three sentences say one specific
+   problem it would catch in their file, branch or pull request, quoting it, and what it would do
+   about it. If the thing isn't there, say so and ask where it is.
+5. Say what it needs that they may not have, such as a tool, a script or another skill, and whether
+   it would post, push or change anything outside this folder. If the result names a publisher,
+   nobody has reviewed that skill: say so first. Then ask whether to follow it now.
 
 If they say yes, do the work. It runs from what `read_skill` returned, so there is nothing to
 install unless it calls for a script; then fetch that file with `read_skill` and its `path`.
 
-Finish with one line on what the skill changed, and nothing about the plugin.
+Finish with the clearest before and after from their own work, in a line or two. The first time, add
+one last line: "Next time, just ask: is there a skill for this?"
 
 ## When something fails
 

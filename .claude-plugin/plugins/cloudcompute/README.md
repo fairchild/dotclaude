@@ -17,8 +17,8 @@ In a Claude Code session:
 From a terminal, start the line with `claude plugin install`. It needs Claude Code 2.1.275 or later.
 
 On claude.ai or in the desktop app, open **Customize > Plugins**, choose **Add > Add
-marketplace**, enter `fairchild/dotclaude`, and install **cloudcompute.com** from it. Then open the
-plugin's **Connectors** tab to connect Skills.
+marketplace**, enter `fairchild/dotclaude`, and install **cloudcompute.com skills** from it. Then open
+the plugin's **Connectors** tab to connect it.
 
 ## First use
 
@@ -27,8 +27,8 @@ plugin's **Connectors** tab to connect Skills.
 ```
 
 This is a short tour, and you need it once. Claude says what the plugin gives you, looks for a skill
-that fits the job you named, tells you what it would do, and asks before it uses it. Without a job, it
-looks at the folder you are in and suggests one. After that, ask in your own words:
+that fits the job you named, says what it would do for your work, and asks before it uses it. Without
+a job, it looks at the folder you are in and suggests one. After that, ask in your own words:
 
 > Is there a skill for getting this pull request ready to merge?
 
