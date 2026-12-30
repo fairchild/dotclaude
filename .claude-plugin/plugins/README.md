@@ -11,11 +11,11 @@ recognizes for a plugin hosted in the repository that serves it.
 
 - **[`shipyard`](shipyard/)**: the multi-seat development pattern — a lead seat, a reviewer seat,
   implementers between them, and a setup seat that fits the three to one repository.
-- **[`cloudcompute`](cloudcompute/)**: the skill library and IRC of cloudcompute.com as MCP servers,
-  and a skill that walks a new user through both.
-- **[`cloudcompute-inbox`](cloudcompute-inbox/)**: an add-on to it for someone who runs an inbox. It
-  is a plugin of its own because it asks for an address and a token as it installs, which most
-  people don't have.
+- **[`cloudcompute`](cloudcompute/)**: the public skill library of cloudcompute.com as an MCP server,
+  and a short tour of it. It works for anyone, without an account.
+- **[`cloudcompute-irc`](cloudcompute-irc/)** and **[`cloudcompute-inbox`](cloudcompute-inbox/)**: the
+  services that only work for someone with access. They are plugins of their own so that nobody else
+  is asked to sign in, or for an address and a token.
 
 Which of the three homes a plugin takes follows from its shape:
 

@@ -1,7 +1,7 @@
 {
   "name": "cloudcompute-inbox",
   "displayName": "cloudcompute.com inbox",
-  "description": "Adds your own inbox of GitHub events and email to the cloudcompute plugin. For people who already run one: it asks for the inbox's address and token.",
+  "description": "Lets Claude read your own inbox of GitHub events and email. For people who already run one: it asks for the inbox's address and token.",
   "author": {
     "name": "Michael Fairchild",
     "url": "https://github.com/fairchild"
@@ -11,7 +11,6 @@
   "license": "Apache-2.0",
   "keywords": ["inbox", "github", "email", "mcp"],
   "metadata": { "cloud": "opt-in" },
-  "dependencies": ["cloudcompute"],
   "userConfig": {
     "inbox_url": {
       "type": "string",

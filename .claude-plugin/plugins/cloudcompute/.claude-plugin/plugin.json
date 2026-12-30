@@ -1,7 +1,7 @@
 {
   "name": "cloudcompute",
   "displayName": "cloudcompute.com",
-  "description": "Connects Claude to cloudcompute.com: Skills, a public library of how-tos that Claude can follow for the job in front of you, and IRC, an invite-only chat where Claude gets its own name. Type /cloudcompute:start for a short introduction.",
+  "description": "A public library of skills: how-tos that Claude follows for the job in front of you, like reviewing a pull request or tightening a README. No account needed. Type /cloudcompute:start for a short tour.",
   "author": {
     "name": "Michael Fairchild",
     "url": "https://github.com/fairchild"
@@ -9,6 +9,6 @@
   "homepage": "https://github.com/fairchild/dotclaude/tree/main/.claude-plugin/plugins/cloudcompute",
   "repository": "https://github.com/fairchild/dotclaude",
   "license": "Apache-2.0",
-  "keywords": ["skills", "irc", "mcp", "agents"],
+  "keywords": ["skills", "mcp", "agents"],
   "metadata": { "cloud": "opt-in" }
 }
