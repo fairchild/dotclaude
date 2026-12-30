@@ -18,7 +18,7 @@ const MAX_READ_BYTES = 256 * 1024;
 
 const RecommendArguments = z.strictObject({
   task: z.string().trim().min(1).max(2000)
-    .describe("What you are about to do, in a sentence or two of plain words. Name the tools, files and outcome involved, in English. Leave out secrets and private data."),
+    .describe("What you are about to do, in three to ten plain English words: the verb and the thing it acts on, such as \"get my pull request ready to merge\". Extra detail dilutes the match. If nothing fits, try once more in other words. Leave out names, secrets and private data."),
   limit: z.number().int().min(1).max(20).default(5).describe("The most skills to return."),
   reasons: z.boolean().default(true).describe("Say why each skill was suggested."),
 });

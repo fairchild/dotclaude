@@ -12,6 +12,20 @@ tarball as the `skill-server-v<version>` GitHub release, so the newest
 
 ## [Unreleased]
 
+## [0.1.0-rc.9] - 2026-12-29
+
+### Added
+
+- The library's home page and `/llms.txt` say how to add it to Claude: one line
+  that installs the `cloudcompute` plugin. The page also links back to
+  cloudcompute.com. A snapshot built for another address leaves both out.
+
+### Changed
+
+- `recommend_skills` asks for a few words about the task instead of a sentence or
+  two. It matches words, so a longer description scored the right skill lower and
+  could find nothing.
+
 ## [0.1.0-rc.8] - 2026-12-27
 
 ### Added
@@ -202,7 +216,8 @@ first release candidate. It served MCP protocol revisions up to 2025-11-25.
 - A Node CLI and importable modules, built and released through GitHub with
   attested artifacts.
 
-[Unreleased]: https://github.com/fairchild/dotclaude/compare/skill-server-v0.1.0-rc.8...HEAD
+[Unreleased]: https://github.com/fairchild/dotclaude/compare/skill-server-v0.1.0-rc.9...HEAD
+[0.1.0-rc.9]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.9
 [0.1.0-rc.8]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.8
 [0.1.0-rc.7]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.7
 [0.1.0-rc.6]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.6

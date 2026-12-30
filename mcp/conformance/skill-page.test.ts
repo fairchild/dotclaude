@@ -85,6 +85,12 @@ describe("skill reading and installation", () => {
       for (const path of ["index.html", "llms.txt", "skill/git-workflow.html"]) expect(readFileSync(join(root, "bare/public", path), "utf8")).not.toContain("/tree/");
       expect(readFileSync(join(root, "bare/public/index.html"), "utf8")).toContain("<footer>dotclaude · snapshot</footer>");
 
+      buildSnapshot({ root: fixtures, out: join(root, "hosted"), baseUrl: "https://skills.cloudcompute.com" });
+      for (const path of ["index.html", "llms.txt"]) {
+        expect(readFileSync(join(root, "hosted/public", path), "utf8").replace(/<[^>]+>/g, "")).toContain("/plugin install cloudcompute --marketplace fairchild/dotclaude");
+        expect(readFileSync(join(root, "bare/public", path), "utf8")).not.toContain("/plugin install");
+      }
+
       expect(() => buildSnapshot({ root: fixtures, out: join(root, "bad"), baseUrl: "https://example.org", sourceDate: "yesterday" })).toThrow("source-date");
       expect(() => buildSnapshot({ root: fixtures, out: join(root, "bad"), baseUrl: "https://example.org", sourceRepository: "javascript:alert(1)" })).toThrow("source-repository");
       expect(existsSync(join(root, "bad"))).toBe(false);

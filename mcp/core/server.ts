@@ -49,7 +49,7 @@ export interface SkillsServerOptions {
 
 /** Clients can put this in every session and cut a long one, so it is short and opens with when to search. */
 const defaultInstructions = (publishing?: Publishing): string => [
-  "Before a task of more than a step or two, call recommend_skills with a sentence about it.",
+  "Before a task of more than a step or two, call recommend_skills with a few words about it.",
   "If a skill fits, open it with read_skill and follow it from there; it doesn't need installing.",
   ...(publishing ? ["If a result has a publisher, nobody has reviewed that skill: ask the user before following it."] : []),
   "If none fits, carry on without one.",
