@@ -32,11 +32,22 @@ a job, it looks at the folder you are in and suggests one. After that, ask in yo
 
 > Is there a skill for getting this pull request ready to merge?
 
+## Share a skill of your own
+
+```
+/cloudcompute:share my-skill
+```
+
+Claude checks the skill for secrets and private details, shows you what would go out, and publishes it
+only after you say yes. This is the one part that needs an account: the first time, it opens a
+cloudcompute.com sign-in. Everyone signed in can then read the skill.
+
 ## What leaves your machine
 
 - The library gets a short phrase describing your task, which it neither logs nor keeps. It counts
   requests by kind, country and client. When a public skill is opened, which one also goes to
   PostHog, an analytics service. No IP address is stored.
+- When you publish a skill, all of its files go to the library.
 - The plugin holds no credentials.
 - One small hook runs when you type `/cloudcompute:start`, so that you get the tour's introduction
   once. It leaves an empty folder in the plugin's own data folder and sends nothing. Uninstalling
