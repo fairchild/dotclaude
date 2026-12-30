@@ -41,3 +41,7 @@ export function skillEntry(frontmatter: SkillEntry["frontmatter"], resources: Sk
   const tier = metadata.portability === "machine-bound" ? "machine-bound" : "portable";
   return { tier, entry: { uri: skillUri(frontmatter.name, "SKILL.md"), frontmatter, resources, _meta: { [PORTABILITY_META_KEY]: tier } } };
 }
+
+/** Another skill does this one's job now. It can still be read by name, but nothing should suggest it. */
+export const isSuperseded = ({ frontmatter }: Pick<SkillEntry, "frontmatter">): boolean =>
+  (frontmatter.metadata as Record<string, unknown> | undefined)?.status === "superseded";

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { directoryMarkdown, escapeHtml, renderFilePage, renderSkillPage, validateSkillName, type Download } from "./skill-page.ts";
 
-import { digestOf } from "../core/entry.ts";
+import { digestOf, isSuperseded } from "../core/entry.ts";
 import { inside, readSkillFile } from "../core/files.ts";
 import { scanCatalog } from "../core/manifest.ts";
 
@@ -59,6 +59,8 @@ try {
 
   const portable = catalog.skills.filter((s) => s.tier === "portable");
   const excluded = catalog.skills.filter((s) => s.tier !== "portable");
+  // A superseded skill keeps its page and files, for whoever has a link to it. The lists leave it out.
+  const listed = portable.filter((s) => !isSuperseded(s.entry));
 
   const downloads: Record<string, Download> = {};
   for (const skill of portable) {
@@ -126,7 +128,7 @@ ${sitemapUrls.map(loc => `<url><loc>${xml(loc)}</loc>${lastmod}</url>`).join("\n
 </urlset>
 `);
 
-  const intro = libraryIntro(portable.length);
+  const intro = libraryIntro(listed.length);
   const catalogMarkdown = `# ${intro.title}
 
 > ${asMarkdown(intro.lead)}
@@ -143,7 +145,7 @@ Find a skill, read its SKILL.md, and follow relative file references as needed. 
 
 ## Skills
 
-${portable.map(({ entry }) => `- [${entry.frontmatter.name}](/skill/${encodeURIComponent(String(entry.frontmatter.name))}.md): ${String(entry.frontmatter.description).replace(/\s+/g, " ")}`).join("\n")}
+${listed.map(({ entry }) => `- [${entry.frontmatter.name}](/skill/${encodeURIComponent(String(entry.frontmatter.name))}.md): ${String(entry.frontmatter.description).replace(/\s+/g, " ")}`).join("\n")}
 
 ## Other access
 
@@ -161,7 +163,7 @@ ${portable.map(({ entry }) => `- [${entry.frontmatter.name}](/skill/${encodeURIC
     specification: "https://github.com/modelcontextprotocol/ext-skills/blob/main/specification/beta/skills.mdx",
   }, null, 2));
 
-  const rows = portable
+  const rows = listed
     .map(({ entry }) => {
       const name = String(entry.frontmatter.name);
       const description = String(entry.frontmatter.description ?? "").split(/(?<=[.!?])\s/)[0] ?? "";
@@ -179,12 +181,12 @@ ${portable.map(({ entry }) => `- [${entry.frontmatter.name}](/skill/${encodeURIC
       .replaceAll("{{LEAD}}", asHtml(intro.lead))
       .replaceAll("{{LEAD_TEXT}}", escapeHtml(asText(intro.lead)))
       .replaceAll("{{BODY}}", asHtml(intro.body))
-      .replaceAll("{{PORTABLE}}", String(portable.length))
+      .replaceAll("{{PORTABLE}}", String(listed.length))
       .replaceAll("{{TOTAL}}", String(catalog.skills.length))
-      .replaceAll("{{MACHINE_BOUND}}", excluded.map((s) => String(s.entry.frontmatter.name)).join(", ") || "none")
       .replaceAll("{{SKILL_ROWS}}", rows)
       .replaceAll("{{HOME}}", hosted ? '<a href="https://cloudcompute.com">cloudcompute.com</a> · ' : "")
       .replaceAll("{{ADD_TO_CLAUDE}}", hosted ? ADD_TO_CLAUDE.html : "")
+      .replaceAll("{{FIRST_SKILLS}}", firstSkills(listed.map(({ entry }) => entry.frontmatter.name)))
       .replaceAll("{{IMPLEMENTATION}}", source?.implementation ? ` · <a href="${escapeHtml(source.implementation)}">Implementation source ↗</a>` : "")
       .replaceAll("{{BUILT_FROM}}", source ? `Built from <a href="${escapeHtml(source.repository)}">${escapeHtml(source.label)}</a>. ` : "")
       .replaceAll("{{SNAPSHOT}}", `snapshot${sourceDate ? ` ${sourceDate}` : ""}${shortSha ? ` · ${source?.commit ? `<a href="${escapeHtml(source.commit)}">${escapeHtml(shortSha)}</a>` : escapeHtml(shortSha)}` : ""}`),
@@ -263,6 +265,23 @@ In Claude Code, \`${PLUGIN_INSTALL}\` connects this library, and \`/cloudcompute
 
 `,
 };
+
+/** Jobs most people have, each with the skill that does it. They need no key and suit any project. */
+const FIRST_SKILLS: ReadonlyArray<[job: string, skill: string]> = [
+  ["Review a pull request", "review-pr"],
+  ["Make a README clearer", "copy-review"],
+  ["Test a web page in a real browser", "webapp-testing"],
+  ["Draw a diagram", "excalidraw-diagrams"],
+  ["Get the main points of a YouTube video", "youtube-content"],
+];
+/** Empty unless the snapshot holds a few of them, as a library of someone's own usually won't. */
+function firstSkills(names: readonly string[]): string {
+  const held = FIRST_SKILLS.filter(([, skill]) => names.includes(skill));
+  if (held.length < 3) return "";
+  return `<section class="first-skills" aria-labelledby="first-skills"><h2 id="first-skills">Good ones to start with</h2>
+<ul>${held.map(([job, skill]) => `<li><a href="/skills/${skill}/">${job}</a> <code>${skill}</code></li>`).join("")}</ul></section>
+`;
+}
 
 type Copy = Array<string | { text: string; href: string }>;
 /** The landing page and llms.txt both open with this copy, differing only in format. */

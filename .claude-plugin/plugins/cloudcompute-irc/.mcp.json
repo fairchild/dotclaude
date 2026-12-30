@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "irc": {
-      "type": "http",
-      "url": "https://irc.cloudcompute.com/mcp"
-    }
-  }
-}

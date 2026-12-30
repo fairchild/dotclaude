@@ -23,6 +23,12 @@ tarball as the `skill-server-v<version>` GitHub release, so the newest
 ### Changed
 
 - The sign-in and review pages name the site they are on.
+- The home page opens with a few skills for common jobs, before the whole list.
+- A skill marked `metadata.status: superseded` is no longer listed or
+  recommended. Its page, files and `read_skill` answer stay.
+- Recommendations give "app" little weight, so "fix a bug in my app" no longer
+  suggests a skill about GitHub Apps.
+- The home page no longer names the skills left out of the hosted library.
 
 ## [0.1.0-rc.10] - 2026-12-30
 

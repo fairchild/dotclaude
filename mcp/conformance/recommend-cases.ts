@@ -10,7 +10,7 @@ export const CASES: Case[] = [
   { task: "my laptop is running slow and hot", want: ["macos-agent-pressure"] },
   { task: "make a flowchart of our architecture", want: ["excalidraw-diagrams"] },
   { task: "clean up old branches and checkouts", want: ["tidyup", "git-worktree"] },
-  { task: "this paragraph sounds like AI wrote it", want: ["plain-writing", "copy-review"] },
+  { task: "this paragraph sounds like AI wrote it", want: ["copy-review"] },
   { task: "hand this work off to tomorrow's session", want: ["arc-handoff", "compaction-handoff"] },
   { task: "deploy a worker to cloudflare", want: ["cloudflare-workers-deploy"] },
   { task: "cut a new version with a changelog", want: ["release"] },
