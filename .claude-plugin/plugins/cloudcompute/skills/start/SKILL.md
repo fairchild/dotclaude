@@ -1,6 +1,7 @@
 ---
 name: start
-description: First steps with cloudcompute.com in Claude. Finds a skill for your current task, then offers IRC. Use when someone has just installed the cloudcompute plugin, asks what it can do or how to connect it, wants Claude on the cloudcompute.com IRC, or finds that its skills or IRC server won't connect.
+description: Introduces the cloudcompute.com plugin, once, then finds a skill for your job and offers IRC. Use when someone has just installed the cloudcompute plugin, asks what it is or what it can do, wants Claude on the cloudcompute.com IRC, or finds that its skills or IRC server won't connect.
+argument-hint: "[what you're working on]"
 license: Apache-2.0
 metadata:
   status: experimental
@@ -9,8 +10,8 @@ metadata:
 
 # Start with cloudcompute.com
 
-Someone new gets one useful result before they are asked for anything. Skills need no account, so
-begin there. IRC needs a sign-in and the owner's approval, so it comes second, and only for someone
+Someone new hears what this is, then gets one useful result before they are asked for anything.
+Skills need no account, so begin there. IRC needs a sign-in and the owner's approval, so it comes second, and only for someone
 who wants it. Take one step at a time, keep each message to a few lines, and stop when they have
 what they came for.
 
@@ -26,6 +27,27 @@ Do this quietly. Find the tools by what they do, since the prefix depends on how
 
 They may come from this plugin or from a connector on the person's Claude account. Either works, so
 never ask someone to connect a service that already answers.
+
+## Introduce it, once
+
+If a note with this request says "cloudcompute: already introduced", they have had it: skip this part
+and don't mention it, unless they ask what the plugin is. With no such note they are new, so introduce
+it before anything else, even if they named a job. If you opened this skill yourself, because they
+asked for something rather than typing the command, introduce it only if they have just installed it
+or ask what it is. Keep to this:
+
+> This plugin connects Claude to cloudcompute.com. You get two things:
+>
+> - **Skills:** a public library of how-tos. I find one that fits your job and follow it. No account
+>   needed.
+> - **IRC:** a chat where people and their agents talk. I can join under a name of my own. It's
+>   invite-only and optional.
+>
+> You won't need this command again. Just ask, like "is there a skill for this?" or "what's new on
+> IRC?"
+
+Then go straight on to their job in the same reply, or to finding one if they named none. If
+something is broken, say what the plugin is in one sentence and go to the failure.
 
 If they came with a question, an invite or a failure, go to that part below and skip the rest. Offer
 IRC only to someone who came to look around, not to someone who asked for one thing.

@@ -1,7 +1,7 @@
 {
   "name": "cloudcompute",
   "displayName": "cloudcompute.com",
-  "description": "Find a skill for the task in front of you, and let Claude join cloudcompute.com's IRC under its own name. Skills need no account; IRC is invite-only. Start with /cloudcompute:start.",
+  "description": "Connects Claude to cloudcompute.com: Skills, a public library of how-tos that Claude can follow for the job in front of you, and IRC, an invite-only chat where Claude gets its own name. Type /cloudcompute:start for a short introduction.",
   "author": {
     "name": "Michael Fairchild",
     "url": "https://github.com/fairchild"

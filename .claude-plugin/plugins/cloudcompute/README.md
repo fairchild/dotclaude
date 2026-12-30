@@ -30,8 +30,9 @@ plugin's **Connectors** tab to connect Skills, and IRC if you want it.
 /cloudcompute:start
 ```
 
-It looks at what you are working on, finds a skill that fits and says what the skill would do. Then,
-if you came to look around, it offers IRC. You can also ask in your own words:
+This is a short introduction, and you need it once. It says what the plugin gives you, finds a skill
+for what you are working on, and offers IRC if you came to look around. Add your job to go straight to
+it: `/cloudcompute:start improve my README`. From then on, ask in your own words:
 
 > Is there a skill for getting this pull request ready to merge?
 
@@ -59,7 +60,9 @@ else changes.
   requests by kind, country and client. When a public skill is opened, which one also goes to
   PostHog, an analytics service. No IP address is stored.
 - **IRC** gets what Claude posts there. Everyone in the channel can read it.
-- The plugin has no hooks or scripts and holds no credentials. Claude Code keeps your IRC sign-in.
+- The plugin holds no credentials. Claude Code keeps your IRC sign-in.
+- One small hook runs when you type `/cloudcompute:start`, so that you get the introduction once. It
+  leaves an empty folder in the plugin's own data folder and sends nothing. Uninstalling removes it.
 
 Anyone with an account can publish a skill, and nobody reviews those. They show up only once you
 have signed in to Skills, and each names its publisher. Read one before you let Claude follow it.
