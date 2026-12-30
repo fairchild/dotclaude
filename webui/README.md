@@ -25,7 +25,15 @@ A terminal-inspired web dashboard for visualizing your `~/.claude` configuration
 bun scan.ts
 ```
 
-This reads `~/.claude/` and generates `data.json` with your current configuration.
+This reads the parent directory of `webui/` and generates `data.json`.
+Use `CLAUDE_DIR="$HOME/.claude" bun scan.ts` to inspect your runtime from a
+development checkout. Keep that data local.
+
+[CI](../docs/github-actions.md#candidate-and-deployment-ownership) publishes
+the dashboard from a clean checkout on main. Its `--public` scan leaves out
+local marketplaces, installed plugins and MCP server configurations. CI tests
+the packaged assets and checks the public revision and catalog. Use a manual CI run on main for
+recovery. It rebuilds both sites.
 
 ### 2. Start the server
 
@@ -33,14 +41,15 @@ This reads `~/.claude/` and generates `data.json` with your current configuratio
 bun serve.ts
 ```
 
-Open http://localhost:3000 in your browser.
+Open http://localhost:7433 in your browser.
 
 ## Testing
 
 Run the E2E tests (also regenerates screenshots):
 
 ```bash
-bunx playwright test
+bun install --frozen-lockfile
+./node_modules/.bin/playwright test
 ```
 
 ## Architecture
@@ -62,7 +71,7 @@ The UI uses vanilla JavaScript with a terminal-inspired aesthetic featuring:
 
 ## Data Sources
 
-The scanner reads from:
+In a runtime scan, the scanner reads from:
 - `~/.claude/commands/*.md` - Command definitions
 - `~/.claude/agents/*.md` - Agent configurations
 - `~/.claude/skills/` - Skill directories and `.skill` files

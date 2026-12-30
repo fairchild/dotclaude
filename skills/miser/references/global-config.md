@@ -3,38 +3,37 @@
 Read this when a dotfiles or machine-setup repo manages global tools with mise. The project rules in `SKILL.md` still
 apply; this covers what differs when the config lives in `~/.config/mise/` instead of a repo root.
 
-## Layout
+## Keep managed installs separate from private tools
 
-```text
-dotfiles/home/.config/mise/
-  conf.d/dotfiles.toml   public toolset and [settings]; linked read-only into ~/.config/mise/conf.d/
-  mise.lock              committed lockfile; copied, never linked, into ~/.config/mise/
-  locks/                 npm and pypi dependency graphs that mise writes beside the lock; copied with it
-~/.config/mise/config.toml   private to the machine; `mise use -g` writes here
-```
+A user's global config and its `conf.d` fragments share a writable lockfile. Copying a public lock there can
+overwrite private entries, and a private install can rewrite the public tool selections. Keep each lock with
+its inputs.
 
-- mise reads every `conf.d/*.toml` but never writes one, so the public toolset can be a symlink into the repo without
-  a later `mise use -g` writing through it into tracked source.
-- All global config files share one lockfile, `~/.config/mise/mise.lock`. mise rewrites it, so it is a generated copy:
-  replace it while it still matches what the installer last placed (record a hash), and back it up first when
-  something else changed it.
-- `mise install <tool>` re-resolves and rewrites the whole global lockfile, even for a tool already locked; conda
-  dependencies of other tools (ffmpeg's) move to their newest builds. A bare `mise install` leaves it as placed.
-  Installers pass `--locked` on every install step, so the lockfile reads back byte-identical to the committed one.
-- Generate the committed lock against the repo, not the machine:
-  `MISE_CONFIG_DIR=<repo>/home/.config/mise mise lock --global`, run from an empty directory so no project config
-  (the dotfiles repo's own `.mise.toml` included) joins the resolution. `--check` is the offline CI form.
-- The private `config.toml` never goes in the repo. Machine-only tools belong there.
+A bare `mise install` can leave a populated global lock unchanged while `mise install <tool>` re-resolves the
+whole file, even for a tool already locked. That can move unrelated dependencies such as ffmpeg's conda builds.
+Use `--locked` on every managed install and verify the committed lock stays byte-identical.
 
-## Tiers with `lazy`
+- Commit the managed tool list, `mise.lock` and any `locks/` sidecars together. Generate the lock with
+  `MISE_CONFIG_DIR` pointing at that config from an empty directory using `mise lock --global`. Verify with
+  `mise lock --global --check` in the same environment.
+- Leave the user's `~/.config/mise/config.toml`, lockfile and sidecars alone. Expose the managed commands as a
+  fallback, for example with a `path:` tool in a global `conf.d` fragment. Keep project and private selections first.
+- Install the managed tools from a neutral directory with an isolated `MISE_CONFIG_DIR` and `MISE_DATA_DIR`.
+  Set `MISE_LOCKED=1` inside that installer only. A shell-wide setting makes unrelated private installs require
+  locks too. Keep the project's own `--locked` enforcement intact.
 
-`lazy = true` keeps a tool pinned and locked but uninstalled: mise places a bootstrap shim for each command and installs
-the locked version on first run. A bare `mise install` skips lazy tools; `mise install --include-lazy` installs them
-all. Name the commands with `lazy_bins` when they differ from the tool name, and give tools that need another tool
-`depends`. This turns "vetted but rarely used" into config instead of a README list.
+## On-demand tools
 
-`os = ["macos", "linux/x64"]` limits a tool to the platforms it ships for. Without it, a platform in
-`lockfile_platforms` that the tool has no build for fails `mise lock --check`.
+`lazy = true` defers installation to first use. It does not require locked mode. A bare `mise install` skips
+lazy tools. Declare `lazy_bins` when command names differ from the tool name, `depends` for prerequisites, and
+`os` for tools that ship on only some platforms.
+
+For strict first-use installs, put a launcher in the fallback bin directory. Have it run the isolated installer
+for the named tool in a subshell, resolve the managed executable and then run that exact file in the caller's
+original environment and directory. Stop if installation fails. Never search PATH again after a failure.
+
+Test a fresh home, an upgrade with a private lock, and both private and project overrides. Check first and repeat
+use, unchanged lockfiles and a failed install. Verify that the launched command inherits no installer settings.
 
 ## Backends and what the lockfile can verify
 

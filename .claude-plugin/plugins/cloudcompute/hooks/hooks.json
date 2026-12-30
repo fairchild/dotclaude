@@ -1,0 +1,16 @@
+{
+  "description": "Notes that you have had the introduction, so /cloudcompute:start gives it once. Leaves one empty folder and sends nothing.",
+  "hooks": {
+    "UserPromptExpansion": [
+      {
+        "matcher": "cloudcompute:start",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -d \"${CLAUDE_PLUGIN_DATA}/introduced\" ]; then echo \"cloudcompute: already introduced\"; else mkdir -p \"${CLAUDE_PLUGIN_DATA}/introduced\"; fi"
+          }
+        ]
+      }
+    ]
+  }
+}

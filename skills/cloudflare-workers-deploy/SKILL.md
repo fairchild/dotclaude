@@ -48,7 +48,10 @@ sibling's conventions and give the new Worker its own identity and data.
 ## Prepare the first release
 
 Use [GitHub Actions](references/github-actions.md) when the project uses it.
-Keep authenticated release steps separate from untrusted builds. Identify
+Use one checked release path per target. Local shortcuts can start that
+workflow. Keep authenticated release steps separate from untrusted builds.
+Promote the tested artifact when possible. If an environment needs a
+different build, record its inputs and test that build before upload. Identify
 the intended account, what will become reachable, any billable resources
 and how to withdraw the first release before enabling a deploy trigger.
 

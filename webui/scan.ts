@@ -13,6 +13,7 @@ const CLAUDE_DIR = process.env.CLAUDE_DIR || resolve(import.meta.dir, "..");
 // CLI Arguments
 const args = process.argv.slice(2);
 const skipValidation = args.includes("--skip-validation");
+const publicBuild = args.includes("--public");
 const includeProject = args.includes("--include-project");
 
 // URL Validation Types
@@ -983,9 +984,10 @@ async function main() {
     agents: await scanAgents(),
     skills: await scanSkills(),
     scripts: await scanScripts(),
-    marketplaces: await scanMarketplaces(),
-    installedPlugins: await scanInstalledPlugins(),
-    mcpServers: await scanMcpServers(),
+    // Machine-local configuration can contain paths, server arguments and secrets.
+    marketplaces: publicBuild ? [] : await scanMarketplaces(),
+    installedPlugins: publicBuild ? [] : await scanInstalledPlugins(),
+    mcpServers: publicBuild ? [] : await scanMcpServers(),
     skillsMcp: await skillsMcpInfo(),
     blog: await scanBlog(),
     sectionIntros: {

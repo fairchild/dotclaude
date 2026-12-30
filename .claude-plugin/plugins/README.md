@@ -11,6 +11,11 @@ recognizes for a plugin hosted in the repository that serves it.
 
 - **[`shipyard`](shipyard/)**: the multi-seat development pattern — a lead seat, a reviewer seat,
   implementers between them, and a setup seat that fits the three to one repository.
+- **[`cloudcompute`](cloudcompute/)**: the public skill library of cloudcompute.com as an MCP server,
+  and a short tour of it. It works for anyone, without an account.
+- **[`cloudcompute-irc`](cloudcompute-irc/)** and **[`cloudcompute-inbox`](cloudcompute-inbox/)**: the
+  services that only work for someone with access. They are plugins of their own so that nobody else
+  is asked to sign in, or for an address and a token.
 
 Which of the three homes a plugin takes follows from its shape:
 
@@ -33,7 +38,8 @@ A plugin here reaches a cloud session too: the bundle
 [`cloud-bundle.yml`](../../.github/workflows/cloud-bundle.yml) publishes carries `.claude-plugin/`,
 and [`cloud-bootstrap.sh`](../../scripts/cloud-bootstrap.sh) installs these alongside the mods into
 one directory marketplace named `dotclaude`, enabled from the first session. `DOTCLAUDE_PLUGINS`
-narrows which, and `none` installs none. A plugin here that declares `dependencies` is installed
+narrows which, and `none` installs none. One whose `plugin.json` says
+`"metadata": {"cloud": "opt-in"}` installs only when named there, as with the mods. A plugin here that declares `dependencies` is installed
 only when they are all present, since one does not load without them: narrowing the mods away
 takes a plugin that depends on them too, and the status line says which dependency was missing.
 

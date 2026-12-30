@@ -2,7 +2,7 @@
  * E2E tests for Claude Config Visualizer
  *
  * Verifies the webui works and captures screenshots for documentation.
- * Run: bunx playwright test
+ * Run: ./node_modules/.bin/playwright test
  */
 
 import { test, expect } from "@playwright/test";

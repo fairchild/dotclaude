@@ -125,6 +125,13 @@ grep -q '; mods: whoami; plugins skipped: shipyard needs compaction usage-meter$
 jq -e '.enabledPlugins["whoami@dotclaude"]' "$opted/settings.json" >/dev/null \
   || fail "a named opt-in mod was not enabled"
 
+# So does a plugin: the first run above, which named none, left cloudcompute out.
+named="$tmp/named/.claude"
+DOTCLAUDE_PLUGINS="cloudcompute" bootstrap "file://$bundle" "$named"
+grep -q '; plugins: cloudcompute$' "$named/cloud-bootstrap.status" \
+  || fail "status: $(cat "$named/cloud-bootstrap.status")"
+[[ -f "$named/mods/cloudcompute/.mcp.json" ]] || fail "a named opt-in plugin lost its MCP servers"
+
 # Auto-compaction is set only when the environment names it. The mod's goal is a default target
 # the thread may run past up to the engine's point: a window at or under 300,000 is the goal too,
 # a wider one leaves the goal at 300,000 and the gap as room, and DOTCLAUDE_COMPACT_GOAL names it.

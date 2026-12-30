@@ -45,7 +45,7 @@ Project-level `.claude/` directories override global settings. See Claude Code d
 ├── chronicle/         # Chronicle session memory
 ├── mods/              # Claude Code mods (usage-meter, compaction, whoami)
 ├── mcp/               # Skill server: serves these skills over MCP
-├── .claude-plugin/    # Marketplace manifest + multi-component plugins (shipyard)
+├── .claude-plugin/    # Marketplace manifest + multi-component plugins (shipyard, cloudcompute)
 ├── webui/             # Config Visualizer dashboard
 ├── docs/              # Agent-skill config and development notes
 ├── blog/              # Writing about this config
@@ -116,6 +116,7 @@ Claude loads these when the task matches the description.
 
 | Skill | Domain | Why experimental |
 |---|---|---|
+| `api-keys` | Give one command the API key it needs (OpenAI, Google Gemini, fal.ai, any provider) without reading a .env file or… | Tried on one Mac with a made-up key; no real use yet |
 | `arc-handoff` | Hand off an arc of work on its tracking issue, or pick up an arc another session left. | Generalised from a handoff skill in the user's other repositories; no eval yet. |
 | `budgeted-prototype` | Prototype a new idea inside a small token budget, then recommend stopping or continuing and lay out how a larger budget… | Written alongside one prototype run this way by hand; the skill itself has not been run and has no eval. |
 | `claude-as` | Run Claude Code under a different account with claude-as profiles. | New in this form: the profile layering has run on one machine with two accounts; side-agent launches are tested headless only. |
@@ -129,6 +130,7 @@ Claude loads these when the task matches the description.
 | `ios-simulator` | Automate iOS Simulator tasks — capture screenshots, interact with apps, generate screen flow galleries. | Simulator automation remains sensitive to local device state, timing, window focus, and Xcode version differences. |
 | `miser` | Set up, tune or audit a project's mise config so every tool is pinned and locked, every workflow is a described task,… | New; no skill eval or real use across repos yet. |
 | `persona-memory` | Build and operate a persistent persona and memory framework for Claude Code. | Healthy framework, intentionally experimental until background memory agents and full interactive-session CI coverage exist. |
+| `photo-edit` | Edit an existing photo with models that run on the machine — erase objects or people and fill in the background, cut… | New; tried on a few photos, no eval and no sustained use yet. |
 | `picture` | Build "the picture" — every agent arc in flight, in ten lines or fewer — from arc chat channels, a GitHub sweep and the… | New; no eval and no sustained use yet. |
 | `pr-closeout` | Own a pull request you opened from draft to ready to merge — CI green, every review finding given a disposition, fixed… | Replaces the respond-to-pr-review command with closeout practice from the user's other repositories; no eval yet. |
 | `repo-steward` | The repo steward role — one long-running session that owns the work in a single repository. | Two real runs so far (two repositories, 2026-09-07 and 09-08) and no eval in this repo. The boot sequence and the loop are an experiment in keeping a long-running session's context in the repo rather than in its head. |
@@ -198,6 +200,7 @@ This repository is a Claude Code plugin marketplace named `dotclaude` ([`.claude
 /plugin install release --marketplace fairchild/dotclaude
 /plugin install skill-building --marketplace fairchild/dotclaude
 /plugin install shipyard --marketplace fairchild/dotclaude
+/plugin install cloudcompute --marketplace fairchild/dotclaude
 ```
 
 From a terminal, the same line starts with `claude plugin install`. The first install adds the marketplace to your user settings, and `/plugin` then lists everything it offers.
@@ -209,9 +212,11 @@ From a terminal, the same line starts with `claude plugin install`. The first in
 | `whoami` | Mod: one line at session start naming the account, the claude-as profile and the week's usage ([mods](mods/README.md)) |
 | `brainstorm-to-brief`, `image-gen`, `dotclaude-config`, `release`, `skill-building` | The skills of the same name, from `skills/` |
 | `shipyard` | The multi-seat development pattern: lead, reviewer and setup seats, plus a compaction hook ([plugins](.claude-plugin/plugins/shipyard/README.md)) |
+| `cloudcompute` | Finds a skill for the task at hand in the public library at skills.cloudcompute.com, with `/cloudcompute:start` for a short tour ([plugins](.claude-plugin/plugins/cloudcompute/README.md)) |
+| `cloudcompute-irc`, `cloudcompute-inbox` | For people who already have access: Claude joins the invite-only [IRC](.claude-plugin/plugins/cloudcompute-irc/README.md), or reads an [inbox](.claude-plugin/plugins/cloudcompute-inbox/README.md) you run |
 
 - `claude plugin marketplace update dotclaude` pulls the latest `main`; `claude plugin marketplace add fairchild/dotclaude@<branch>` tries a branch instead.
-- On a machine whose `~/.claude` is this repository, the skills in `skills/` are already there: install the mods and `shipyard`, which are plugins rather than loose skills and do not load from the source tree on their own.
+- On a machine whose `~/.claude` is this repository, the skills in `skills/` are already there: install the mods, `shipyard` and, if you want it, `cloudcompute`, which are plugins rather than loose skills and do not load from the source tree on their own.
 - Mods load from user settings only. Declared in a repository's `.claude/settings.json` (`--scope project`), they don't load.
 - A cloud environment gets the mods from the [Cloud sessions](#cloud-sessions) setup line, which installs them from the release bundle before the first session.
 
@@ -304,7 +309,7 @@ Variables before `bash`, each optional:
 |----------|--------|
 | `DOTCLAUDE_SKILLS` | Only these skills, separated by spaces or commas. A name it can't install, misspelled or `machine-bound`, is listed in the status line. |
 | `DOTCLAUDE_MODS` | Only these mods; `none` installs none. Unset, `usage-meter` and `compaction` install and load from the first session; `whoami` installs only when named, since a cloud VM has no claude-as profiles to check ([mods](mods/README.md#install)). |
-| `DOTCLAUDE_PLUGINS` | Only these plugins from [`.claude-plugin/plugins/`](.claude-plugin/plugins/README.md); `none` installs none. Unset, `shipyard` installs, so a cloud session can take a seat. A plugin declaring `dependencies` does not load without them, so narrowing a mod away takes a plugin that depends on it too — `DOTCLAUDE_MODS=none` leaves no `shipyard` either, and the status line names the dependency that was missing. |
+| `DOTCLAUDE_PLUGINS` | Only these plugins from [`.claude-plugin/plugins/`](.claude-plugin/plugins/README.md); `none` installs none. Unset, `shipyard` installs, so a cloud session can take a seat. `cloudcompute`, `cloudcompute-irc` and `cloudcompute-inbox` install only when named, because a cloud session already has the connectors of its Claude account. A plugin declaring `dependencies` does not load without them, so narrowing a mod away takes a plugin that depends on it too — `DOTCLAUDE_MODS=none` leaves no `shipyard` either, and the status line names the dependency that was missing. |
 | `DOTCLAUDE_COMPACT_WINDOW`, `DOTCLAUDE_COMPACT_PCT` | When sessions auto-compact (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`, `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`); `300000` and `100` compact at 267k, `700000` and `100` at 667k. Unset, the platform's default stands. |
 | `DOTCLAUDE_COMPACT_GOAL` | The compaction mod's `goalTokens`, the default target a thread may run past on judgement up to the engine's point. Unset, the goal follows a window of 300,000 or less, and stays at 300,000 under a wider one, so the gap is room; with no window either, the mod keeps its own 300,000. The status line says when a wide window leaves the goal at 300,000, and when a goal or window that isn't a whole number from 1 to 999,999,999 is not read; leading zeros are dropped. |
 

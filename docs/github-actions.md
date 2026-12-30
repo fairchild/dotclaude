@@ -56,6 +56,11 @@ filtering applies before the matrix, so unrelated merges do not run these checks
 
 ## CI cost and caching
 
+The configuration job runs the same `bash setup.sh --tools-only` as a
+development checkout and checks `mise.lock`. It installs the Python validation
+dependencies from `uv.lock`. The consumer matrix separately tests supported
+Node versions.
+
 Actionlint runs in the configuration job alongside other verification, not in the
 changes job that every lane waits for. The aggregate `CI` check still requires it
 whenever configuration verification runs, including all workflow changes.

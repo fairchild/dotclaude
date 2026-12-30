@@ -78,7 +78,16 @@ describe.skipIf(!packaged)("publishing on the Workers runtime", () => {
   const send = (method: string, params: Record<string, unknown> = {}, token?: string) =>
     fetch(modernRequest(mcp, ++id, method, params, token ? { Authorization: `Bearer ${token}` } : {}));
   const result = async (method: string, params: Record<string, unknown> = {}, token?: string) => (await (await send(method, params, token)).json() as any).result;
-  const names = async (token?: string) => (await result("skills/list", {}, token)).skills.map((s: any) => s.entry?.frontmatter.name ?? s.frontmatter.name) as string[];
+  const names = async (token?: string): Promise<string[]> => {
+    const all: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await result("skills/list", cursor ? { cursor } : {}, token);
+      all.push(...page.skills.map((s: any) => s.entry?.frontmatter.name ?? s.frontmatter.name));
+      cursor = page.nextCursor;
+    } while (cursor);
+    return all;
+  };
   const files = (name: string, body = "Hello.") => [{ path: "SKILL.md", content: `---\nname: ${name}\ndescription: Greets.\n---\n${body}\n` }];
   const publish = (args: object, token?: string) => send("tools/call", { name: "publish_skill", arguments: args }, token);
 
