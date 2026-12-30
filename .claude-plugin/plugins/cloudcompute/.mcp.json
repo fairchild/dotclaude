@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "skills": {
+      "type": "http",
+      "url": "https://skills.cloudcompute.com/mcp"
+    }
+  }
+}

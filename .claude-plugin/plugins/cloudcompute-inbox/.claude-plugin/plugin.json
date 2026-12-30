@@ -1,0 +1,29 @@
+{
+  "name": "cloudcompute-inbox",
+  "displayName": "cloudcompute.com inbox",
+  "description": "Lets Claude read your own inbox of GitHub events and email. For people who already run one: it asks for the inbox's address and token.",
+  "author": {
+    "name": "Michael Fairchild",
+    "url": "https://github.com/fairchild"
+  },
+  "homepage": "https://github.com/fairchild/dotclaude/tree/main/.claude-plugin/plugins/cloudcompute-inbox",
+  "repository": "https://github.com/fairchild/dotclaude",
+  "license": "Apache-2.0",
+  "keywords": ["inbox", "github", "email", "mcp"],
+  "metadata": { "cloud": "opt-in" },
+  "userConfig": {
+    "inbox_url": {
+      "type": "string",
+      "title": "Inbox address",
+      "description": "The MCP address of one subscription: https://<your inbox>/v1/subscriptions/<name>/mcp",
+      "required": true
+    },
+    "inbox_token": {
+      "type": "string",
+      "title": "Inbox token",
+      "description": "That subscription's token. Claude Code keeps it in its credential store, not in settings.json.",
+      "required": true,
+      "sensitive": true
+    }
+  }
+}

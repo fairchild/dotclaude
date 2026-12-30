@@ -5,6 +5,7 @@ Validate Claude Code configuration files.
 Validates:
 - settings.example.json against JSON schema
 - .mcp.json against JSON schema
+- MCP servers named in marketplace.json against each plugin's .mcp.json
 - agents/*.md YAML frontmatter
 - skills/*/SKILL.md and .claude-plugin/plugins/*/skills/*/SKILL.md frontmatter and integrity
 """
@@ -428,6 +429,22 @@ def check_skill_scripts(skill_dir: Path, result: ValidationResult):
                 result["warnings"].append(f"Shell script {script.name} missing shebang")
 
 
+def validate_marketplace_servers(root: Path) -> ValidationResult:
+    """A marketplace entry may repeat its plugin's MCP servers, so the install screen can name them
+    before anything is downloaded. The two copies must agree."""
+    path = root / ".claude-plugin" / "marketplace.json"
+    result: ValidationResult = {"file": str(path), "valid": True, "errors": [], "warnings": []}
+    for entry in json.loads(path.read_text())["plugins"]:
+        listed = entry.get("mcpServers")
+        if not isinstance(listed, dict):
+            continue
+        shipped = json.loads((root / entry["source"] / ".mcp.json").read_text())["mcpServers"]
+        if listed != shipped:
+            result["valid"] = False
+            result["errors"].append(f"{entry['name']}: mcpServers differs from the plugin's .mcp.json")
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description="Validate Claude Code configuration files.")
     parser.add_argument(
@@ -463,6 +480,11 @@ def main():
         results.append(result)
         if not result["valid"]:
             has_errors = True
+
+    result = validate_marketplace_servers(root)
+    results.append(result)
+    if not result["valid"]:
+        has_errors = True
 
     result = validate_dotagents_gitignore(root)
     results.append(result)
