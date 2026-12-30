@@ -54,6 +54,72 @@ for a detailed link report or `status --links-only` for a summary. Without
 needs a `SKILL.md`. Sync fixes missing or misdirected links when the target
 is valid. Inspect conflicting local files or directories before moving them.
 
+### Working with dotfiles
+
+dotclaude works on its own. It owns the skills in this repository and
+selects shared skills for Claude in [`dotagents.toml`](../dotagents.toml).
+The cloud bundle contains tracked files and needs no links from your machine.
+
+If you also use [dotfiles](https://github.com/fairchild/dotfiles), it links
+authored skills into `~/.agents/skills` for Codex and Pi and restores
+third-party skills from its [lock](https://github.com/fairchild/dotfiles/blob/master/agents/shared/third-party-skills.lock.json).
+For example, dotfiles pins Cloudflare's five skills. The first-release
+workflow `cloudflare-workers-deploy` lives here.
+
+Any provider can populate `~/.agents/skills`. After either installation
+order, run this from the runtime clone to link what's available without
+installing packages.
+
+```sh
+uv run --script ~/.claude/scripts/sync-dotagents.py sync --links-only
+uv run --script ~/.claude/scripts/dotclaude.py doctor
+```
+
+Entries in `[link-to-claude]` outside `[ecosystem]` are optional until a link
+or shared skill exists. A removed target leaves a broken link. Restore the
+target or remove the stale link to opt out. Sync preserves conflicting
+files and directories. See [Shared skills](#shared-skills)
+for the full audit and installation commands.
+
+## Source/runtime contract
+
+The development checkout is public source; `~/.claude` is the deployed runtime. The runtime remains a standalone clone on `main`—never a symlink or worktree—but it is not expected to be pristine in the ordinary sense. Tracked changes are source drift, ignored paths are allowed generated/private runtime, and unignored unknown paths require attention.
+
+```bash
+mise run bootstrap          # create or reconcile the independent runtime clone
+mise run sync               # fetch and fast-forward clean tracked source
+mise run doctor             # read-only drift, config, and skill-link validation
+mise run test:participant   # isolated clone and migration fixtures
+```
+
+Bootstrap backs up an ambiguous non-Git runtime before cloning and refuses to move a registered worktree. Sync preserves ignored local state while refusing tracked or unknown drift. Doctor reports aggregate drift counts, parses structured configuration, and validates the links declared by `dotagents.toml` without printing private values.
+
+This is dotclaude's implementation of the [fairchild/dotfiles source/runtime contract](https://github.com/fairchild/dotfiles/blob/master/docs/source-runtime-contract.md); it remains independently operable through the scripts above.
+
+## Directory structure
+
+```
+~/.claude/
+├── CLAUDE.md          # Personal context (name, preferences, tool choices)
+├── settings.example.json  # Permissions, hooks, model selection (the live
+│                          # settings.json is machine-local and gitignored)
+├── skills/            # Skills — tiered stable / experimental / local (see README)
+├── commands/          # Slash commands (/bootstrap, /reflect)
+├── agents/            # Specialized autonomous agents
+├── hooks/             # Session lifecycle scripts
+├── scripts/           # Runtime contract (bootstrap, sync, doctor) and catalog
+├── dotagents.toml     # Selects skills to share with ~/.agents in either direction
+├── backlog/           # Markdown issue tracker (todo/doing/done) + ROADMAP.md
+├── chronicle/         # Chronicle session memory
+├── mods/              # Claude Code mods (usage-meter, compaction, whoami)
+├── mcp/               # Skill server: serves these skills over MCP
+├── .claude-plugin/    # Marketplace manifest + multi-component plugins (shipyard)
+├── webui/             # Config Visualizer dashboard
+├── docs/              # Agent-skill config and development notes
+├── blog/              # Writing about this config
+└── [session data]     # Gitignored: history, todos, plans, caches, etc.
+```
+
 ## Auto-Deploy
 
 A `SessionStart` hook, listed first in `settings.example.json` so later hooks see current code, runs `hooks/dotclaude-deploy.sh`, which delegates to `scripts/deploy.sh`. On every session start it:
