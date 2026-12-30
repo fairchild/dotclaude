@@ -33,8 +33,9 @@ this:
 >
 > Now I'll look for one that fits *their job*, tell you what it would do, and ask before I use it.
 
-Put their job in the second part in a few words. If they named none, say instead that you'll look at
-this folder and suggest one. Then go on in the same reply.
+Put their job in the second part in a few words. If they named none, say instead: "Now I'll look at
+this folder, suggest a job, and look for a skill that fits it. I'll tell you what it would do and ask
+before I use it." Then go on in the same reply.
 
 ## Find a skill for their job
 
@@ -50,12 +51,15 @@ on the person's Claude account, and either works.
    ones that matter, and a vague one can score high on a word it happens to share. The phrase goes
    to cloudcompute.com: leave out names, secrets and private details.
 3. Choose by reading the descriptions, not by the score. If none fits, try once or twice more with
-   the words a skill's author would use. Only when no description fits, say the library doesn't
-   cover this and carry on with the job without a skill. Never present a poor fit as a find.
+   the words a skill's author would use. Never present a poor fit as a find.
+   Only when no description fits, say so in one line, with what the library is good for: "The library
+   has nothing for this. It's mostly for software work: code, pull requests, docs and design." Then do
+   the job without a skill, and leave out the last line about asking next time.
 4. Open the one that fits with `read_skill`, then look at the thing they want worked on. The offer has
    to come from their own work: name the skill, and in two or three sentences say one specific
    problem it would catch in their file, branch or pull request, quoting it, and what it would do
-   about it. If the thing isn't there, say so and ask where it is.
+   about it. Add what following it gives them beyond what you have already seen, such as checks it
+   has you run. If the thing isn't there, say so and ask where it is.
 5. Say what it needs that they may not have, such as a tool, a script or another skill, and whether
    it would post, push or change anything outside this folder. If the result names a publisher,
    nobody has reviewed that skill: say so first. Then ask whether to follow it now.
@@ -63,8 +67,9 @@ on the person's Claude account, and either works.
 If they say yes, do the work. It runs from what `read_skill` returned, so there is nothing to
 install unless it calls for a script; then fetch that file with `read_skill` and its `path`.
 
-Finish with the clearest before and after from their own work, in a line or two. The first time, add
-one last line: "Next time, just ask: is there a skill for this?"
+Finish with the clearest result from their own work, in a line or two: a before and after if something
+changed, or the main finding if nothing did, with an offer to fix it. The first time, add one last
+line: "Next time, just ask: is there a skill for this?"
 
 ## When something fails
 
