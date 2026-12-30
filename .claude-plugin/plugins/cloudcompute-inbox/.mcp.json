@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "inbox": {
+      "type": "http",
+      "url": "${user_config.inbox_url}",
+      "headers": {
+        "Authorization": "Bearer ${user_config.inbox_token}"
+      }
+    }
+  }
+}
