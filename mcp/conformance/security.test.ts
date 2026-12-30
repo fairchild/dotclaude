@@ -99,6 +99,7 @@ describe("filesystem and build boundaries", () => {
       expect(text).not.toContain("skills.cloudcompute.com");
       expect(text).toContain("https://example.org");
     }
+    expect(readFileSync(join(out, "public", "index.html"), "utf8")).not.toContain("Add it to Claude");
   }));
 });
 

@@ -64,7 +64,7 @@ For HTTP download routes, supported formats, and `Accept` negotiation, see
 Two tools, open to anyone, put the library within reach of clients that show
 their model tools but not skills or resources.
 
-`recommend_skills` takes a `task`, a sentence or two about the work, and
+`recommend_skills` takes a `task`, a few words about the work, and
 returns up to `limit` skills (5 by default), best first:
 
 ```json

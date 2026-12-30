@@ -19,11 +19,11 @@
 <script src="/library.js" defer></script>
 </head>
 <body><main>
-<header><p class="eyebrow">Skill library</p><h1>{{TITLE}}</h1>
+<header><p class="eyebrow">{{HOME}}Skill library</p><h1>{{TITLE}}</h1>
 <p class="description">{{LEAD}}</p>
 <p class="intro">{{BODY}}</p>
 <p class="meta"><a href="/llms.txt">Markdown catalog</a> · <a href="/manifest.json">File manifest</a> · <a href="#connect-mcp">MCP endpoint</a></p></header>
-<section aria-labelledby="browse-skills"><h2 id="browse-skills">Browse {{PORTABLE}} skills</h2>
+{{ADD_TO_CLAUDE}}<section aria-labelledby="browse-skills"><h2 id="browse-skills">Browse {{PORTABLE}} skills</h2>
 <form class="search" id="search" role="search" action="/" method="get" hidden>
 <label for="q">Filter skills</label>
 <input id="q" name="q" type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Filter by name or description">
@@ -191,8 +191,8 @@
   apply(input.value);
   // Landing focus is for keyboards; a touch keyboard opening unasked is not help.
   if (!location.hash && !matchMedia("(pointer: coarse)").matches) {
-    const back = performance.getEntriesByType("navigation")[0]?.type === "back_forward";
-    input.focus({ preventScroll: back });
+    // On a short window the field sits below the fold, and the page should open at its top.
+    input.focus({ preventScroll: true });
     input.select();
   }
 })();

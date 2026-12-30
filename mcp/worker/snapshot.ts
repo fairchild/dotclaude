@@ -21,6 +21,7 @@ const templateDir = dirname(fileURLToPath(import.meta.url));
 const base = new URL(options.baseUrl);
 if (!["https:", "http:"].includes(base.protocol) || base.username || base.password || base.pathname !== "/" || base.search || base.hash) throw new Error("base-url must be an HTTP(S) origin");
 const origin = base.origin;
+const hosted = origin === HOSTED_ORIGIN;
 const source = sourceLinks(options);
 const sourceDate = snapshotDate(options.sourceDate);
 const root = realpathSync(options.root);
@@ -132,7 +133,7 @@ ${sitemapUrls.map(loc => `<url><loc>${xml(loc)}</loc>${lastmod}</url>`).join("\n
 
 ${asMarkdown(intro.body)}
 
-## Connect through MCP
+${hosted ? ADD_TO_CLAUDE.markdown : ""}## Connect through MCP
 
 Endpoint: ${origin}/mcp
 
@@ -182,6 +183,8 @@ ${portable.map(({ entry }) => `- [${entry.frontmatter.name}](/skill/${encodeURIC
       .replaceAll("{{TOTAL}}", String(catalog.skills.length))
       .replaceAll("{{MACHINE_BOUND}}", excluded.map((s) => String(s.entry.frontmatter.name)).join(", ") || "none")
       .replaceAll("{{SKILL_ROWS}}", rows)
+      .replaceAll("{{HOME}}", hosted ? '<a href="https://cloudcompute.com">cloudcompute.com</a> · ' : "")
+      .replaceAll("{{ADD_TO_CLAUDE}}", hosted ? ADD_TO_CLAUDE.html : "")
       .replaceAll("{{IMPLEMENTATION}}", source?.implementation ? ` · <a href="${escapeHtml(source.implementation)}">Implementation source ↗</a>` : "")
       .replaceAll("{{BUILT_FROM}}", source ? `Built from <a href="${escapeHtml(source.repository)}">${escapeHtml(source.label)}</a>. ` : "")
       .replaceAll("{{SNAPSHOT}}", `snapshot${sourceDate ? ` ${sourceDate}` : ""}${shortSha ? ` · ${source?.commit ? `<a href="${escapeHtml(source.commit)}">${escapeHtml(shortSha)}</a>` : escapeHtml(shortSha)}` : ""}`),
@@ -233,6 +236,33 @@ function snapshotDate(value?: string): string | undefined {
   // The calendar date as the committer wrote it, which is what `git log` shows.
   return /^\d{4}-\d{2}-\d{2}/.exec(value)?.[0] ?? new Date(time).toISOString().slice(0, 10);
 }
+
+/** The plugin connects to this origin and no other, so a snapshot served elsewhere leaves it out. */
+const HOSTED_ORIGIN = "https://skills.cloudcompute.com";
+const PLUGIN_INSTALL = "/plugin install cloudcompute --marketplace fairchild/dotclaude";
+const PLUGIN_README = "https://github.com/fairchild/dotclaude/blob/main/.claude-plugin/plugins/cloudcompute/README.md";
+const ADD_TO_CLAUDE = {
+  // The command breaks only before the flag, and Copy shows only where a script can copy.
+  html: `<section class="mcp-connect" aria-labelledby="add-to-claude"><h2 id="add-to-claude">Add it to Claude Code</h2>
+<div class="install-row"><pre><code id="plugin-install">${PLUGIN_INSTALL.replace(/--.*/, '<span class="nowrap">$&</span>')}</code></pre><button type="button" id="copy-plugin" aria-live="polite" hidden>Copy</button></div>
+<p>Then type <code>/cloudcompute:start</code>, and Claude shows you around and finds a skill for what you are working on. You need no account.</p>
+<p class="meta"><a href="${PLUGIN_README}">How it works, and how to install it on claude.ai</a></p>
+<script>{
+  const button = document.getElementById("copy-plugin");
+  button.hidden = !navigator.clipboard;
+  button.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(document.getElementById("plugin-install").textContent); button.textContent = "Copied"; }
+    catch { button.textContent = "Can't copy here"; }
+    setTimeout(() => { button.textContent = "Copy"; }, 2000);
+  });
+}</script></section>
+`,
+  markdown: `## Add it to Claude Code
+
+In Claude Code, \`${PLUGIN_INSTALL}\` connects this library, and \`/cloudcompute:start\` gives a short tour and finds a skill for the work in hand. The [plugin's README](${PLUGIN_README}) says how it works and how to install it on claude.ai.
+
+`,
+};
 
 type Copy = Array<string | { text: string; href: string }>;
 /** The landing page and llms.txt both open with this copy, differing only in format. */
