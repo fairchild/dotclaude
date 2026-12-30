@@ -12,6 +12,22 @@ tarball as the `skill-server-v<version>` GitHub release, so the newest
 
 ## [Unreleased]
 
+## [0.1.0-rc.10] - 2026-12-30
+
+### Changed
+
+- A published skill is visible to its publisher alone until the library's owner
+  approves it. Before, everyone signed in could see it at once. Replacing a skill
+  takes its approval away. Skills published before this version start unapproved.
+- An approved skill no longer carries the "nobody has reviewed it" caution.
+  `REVIEWED_META_KEY` marks it for package hosts.
+
+### Added
+
+- `/review` on the hosted service, where the account named by `REVIEWER_SUB` reads
+  published skills and approves or withdraws them. It is a page rather than a tool,
+  so an agent can't approve what it published.
+
 ## [0.1.0-rc.9] - 2026-12-29
 
 ### Added
@@ -216,7 +232,8 @@ first release candidate. It served MCP protocol revisions up to 2025-11-25.
 - A Node CLI and importable modules, built and released through GitHub with
   attested artifacts.
 
-[Unreleased]: https://github.com/fairchild/dotclaude/compare/skill-server-v0.1.0-rc.9...HEAD
+[Unreleased]: https://github.com/fairchild/dotclaude/compare/skill-server-v0.1.0-rc.10...HEAD
+[0.1.0-rc.10]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.10
 [0.1.0-rc.9]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.9
 [0.1.0-rc.8]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.8
 [0.1.0-rc.7]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.7

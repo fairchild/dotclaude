@@ -56,7 +56,7 @@ describe.skipIf(!packaged)("publishing on the Workers runtime", () => {
       .replace(/^routes = .*$/m, "") // wrangler dev would present the custom domain as the request's host
       .replace(/PUBLIC_ORIGIN = .*/, `PUBLIC_ORIGIN = "${origin}"`)
       .replace(/AUTH_ORIGIN = .*/, `AUTH_ORIGIN = "http://127.0.0.1:${auth.port}"`)
-      .replace(/AUTH_CLIENT_ID = .*/, 'AUTH_CLIENT_ID = "skills-test"')}`);
+      .replace(/AUTH_CLIENT_ID = .*/, 'AUTH_CLIENT_ID = "skills-test"\nREVIEWER_SUB = "owner"')}`);
     worker = Bun.spawn([join(import.meta.dir, "../node_modules/.bin/wrangler"), "dev", "--config", config, "--ip", "127.0.0.1", "--port", String(port), "--persist-to", state],
       { stdout: "ignore", stderr: "inherit", env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
     for (let i = 0; i < 40; i++) {
@@ -141,16 +141,73 @@ describe.skipIf(!packaged)("publishing on the Workers runtime", () => {
     for (let i = 0; i < 20; i++) expect((await publish({ files: files("big", "x".repeat(200_000)) }, "not-a-token")).status).toBe(401);
   });
 
-  test("a published skill reaches signed-in people only, and stays its publisher's", async () => {
+  /** A browser on the review page, signed in as whoever `signingIn` names. */
+  async function reviewing(sub: string) {
+    signingIn = { sub, name: "<i>Reviewer</i>" };
+    const cookies = new Map<string, string>();
+    const browse = async (url: string, init: RequestInit = {}): Promise<Response> => {
+      const response = await fetch(url, { ...init, redirect: "manual", headers: { ...init.headers, Cookie: [...cookies].map(([k, v]) => `${k}=${v}`).join("; ") } });
+      for (const set of response.headers.getSetCookie()) { const [pair] = set.split(";"); cookies.set(pair!.slice(0, pair!.indexOf("=")), pair!.slice(pair!.indexOf("=") + 1)); }
+      const next = response.status === 302 && response.headers.get("Location");
+      return next ? browse(new URL(next, url).href) : response;
+    };
+    return { browse, cookies };
+  }
+
+  test("a published skill is its publisher's alone until the reviewer approves that version", async () => {
+    const ada = await signIn("ada", "Ada");
+    const bo = await signIn("bo:1", "Bo");
+    expect((await (await publish({ files: files("shared", "Look\u200bhere <script>") }, ada)).json() as any).result.content[0].text).toContain("you alone");
+    expect([(await names(ada)).includes("shared"), (await names(bo)).includes("shared")]).toEqual([true, false]);
+    expect((await (await send("resources/read", { uri: "skill://shared/SKILL.md" }, bo)).json() as any).error.code).toBe(-32602);
+
+    const visitor = await (await reviewing("bo:1")).browse(`${origin}/review?name=shared`);
+    const refused = await visitor.text();
+    expect(visitor.status).toBe(403);
+    expect(refused).toContain("bo:1");
+    expect(refused).not.toContain("shared");
+
+    const { browse, cookies } = await reviewing("owner");
+    expect(await (await browse(`${origin}/review`)).text()).toContain("/review?name=shared");
+    const read = async () => {
+      const response = await browse(`${origin}/review?name=shared`);
+      const html = await response.text();
+      return { html, response, form: { name: "shared", version: /name="version" value="([0-9a-f]+)"/.exec(html)![1]!, decision: "approve" } };
+    };
+    const first = await read();
+    expect(first.html).toContain("Look[U+200B]here &#60;script&#62;");
+    expect(first.response.headers.get("Content-Security-Policy")).toContain("default-src 'none'");
+    const decide = (form: Record<string, string>, from = origin) => browse(`${origin}/review`, { method: "POST", headers: { Origin: from }, body: new URLSearchParams(form) });
+    expect((await decide(first.form, "https://irc.cloudcompute.com")).status).toBe(403);
+    expect(await names(bo)).not.toContain("shared");
+    expect((await decide(first.form)).status).toBe(200);
+    expect(await names(bo)).toContain("shared");
+
+    await publish({ files: files("shared", "Changed."), replace: true }, ada);
+    expect(await names(bo)).not.toContain("shared");
+    expect((await decide(first.form)).status).toBe(409);
+    expect((await decide((await read()).form)).status).toBe(200);
+    expect(await names(bo)).toContain("shared");
+    expect((await decide({ ...(await read()).form, decision: "withdraw" })).status).toBe(200);
+    expect(await names(bo)).not.toContain("shared");
+
+    // A forged session is no session: it goes back to sign in, here as someone else.
+    signingIn = { sub: "bo:1", name: "Bo" };
+    cookies.set("__Host-skills-review", `${cookies.get("__Host-skills-review")!.slice(0, -8)}AAAAAAAA`);
+    expect((await browse(`${origin}/review`)).status).toBe(403);
+    await result("tools/call", { name: "unpublish_skill", arguments: { name: "shared" } }, ada);
+  }, 30_000);
+
+  test("a published skill is never on the website, and stays its publisher's", async () => {
     const ada = await signIn("ada", "Ada");
     const bo = await signIn("bo:1", "Bo");
     const body = "é".repeat(150_000);
     const published = await (await publish({ files: files("greeting", body) }, ada)).json() as any;
     expect(published.result.isError).toBeUndefined();
 
-    expect(await names(bo)).toContain("greeting");
+    expect(await names(bo)).not.toContain("greeting");
     expect(await names()).not.toContain("greeting");
-    const read = await result("resources/read", { uri: "skill://greeting/SKILL.md" }, bo);
+    const read = await result("resources/read", { uri: "skill://greeting/SKILL.md" }, ada);
     expect(read.contents[0].text).toBe(files("greeting", body)[0]!.content);
     expect(read).toMatchObject({ ttlMs: 0, cacheScope: "private" });
     expect((await (await send("resources/read", { uri: "skill://greeting/SKILL.md" })).json() as any).error.code).toBe(-32602);

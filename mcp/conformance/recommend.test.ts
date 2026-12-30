@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { FsStore } from "../core/fs-store.ts";
 import { READING_TOOLS, callReadingTool, type Library } from "../core/reading-tools.ts";
 import { deterministicRankers, recommend, type Ranker } from "../core/recommend.ts";
-import { PUBLISHER_META_KEY } from "../core/types.ts";
+import { PUBLISHER_META_KEY, REVIEWED_META_KEY } from "../core/types.ts";
 import { CASES } from "./recommend-cases.ts";
 
 const store = new FsStore(join(import.meta.dir, "../../skills"), () => {});
@@ -133,6 +133,8 @@ describe("recommend_skills", () => {
     const published = { tier: "portable" as const, entry: { uri: "skill://sourdough/SKILL.md", frontmatter: { name: "sourdough", description: "Bakes sourdough bread." }, resources: [], _meta: { [PUBLISHER_META_KEY]: "Ada" } } };
     const { found } = await call("recommend_skills", { task: "bake sourdough bread" }, { ...library, skills: [...skills, published] });
     expect(found[0]).toMatchObject({ name: "sourdough", publisher: "Ada" });
+    const approved = { ...published, entry: { ...published.entry, _meta: { ...published.entry._meta, [REVIEWED_META_KEY]: true } } };
+    expect((await call("recommend_skills", { task: "bake sourdough bread" }, { ...library, skills: [approved] })).found[0]).not.toHaveProperty("publisher");
   });
 
   test("refuses a missing, blank or oversized task and an unknown argument", async () => {
@@ -157,6 +159,8 @@ describe("read_skill", () => {
     const entry = { ...large.entry, _meta: { [PUBLISHER_META_KEY]: "Ada" } };
     const { texts } = await call("read_skill", { name }, { ...library, skills: [{ ...large, entry }] });
     expect(texts[0]).toBe("Ada published this skill. Nobody has reviewed it.");
+    const approved = { ...entry, _meta: { ...entry._meta, [REVIEWED_META_KEY]: true } };
+    expect((await call("read_skill", { name }, { ...library, skills: [{ ...large, entry: approved }] })).texts[0]).toBe("Ada published this skill. The library's owner approved it.");
   });
 
   test("refuses unknown skills and any path the manifest doesn't list", async () => {

@@ -83,7 +83,7 @@ function robots(request: Request, url: URL): Response {
   return new Response(request.method === "HEAD" ? null : body, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }
 
-const AUDIENCE = "everyone signed in with a cloudcompute.com account, but not on the public website";
+const AUDIENCE = "you alone, until the library's owner approves sharing with everyone signed in";
 
 function publishing(signIn: SignIn, person: Person | undefined): HostedPublishing {
   const offer = { audience: AUDIENCE, challenge: () => signIn.challenge() };
@@ -92,7 +92,7 @@ function publishing(signIn: SignIn, person: Person | undefined): HostedPublishin
   return {
     ...offer,
     member: {
-      store: async (library) => new LayeredStore([library, await shelfStore(shelf)]),
+      store: async (library) => new LayeredStore([library, await shelfStore(shelf, person)]),
       publisher: (library) => shelfPublisher(shelf, person, (name) => library.skills().some(({ entry }) => entry.frontmatter.name === name)),
     },
   };

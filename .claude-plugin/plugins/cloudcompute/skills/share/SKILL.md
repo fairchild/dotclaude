@@ -10,7 +10,7 @@ metadata:
 
 # Share a skill
 
-Put someone's skill in the library so they can use it from any app that connects to it. Finding and
+Put someone's skill in the library so they can use it from any app they connect to it. Finding and
 reading need no account, but publishing does: the first publish opens a cloudcompute.com sign-in.
 
 The tools are `recommend_skills`, `read_skill`, `publish_skill` and `unpublish_skill`. They may come
@@ -25,15 +25,16 @@ from this plugin or from a connector on the person's Claude account, and either 
    addresses, client names, and paths that exist on one computer only. List what you find and settle
    it with them first. Don't repeat a secret's value in your reply.
 3. Look for overlap with `recommend_skills`. If the library already has a skill for this, say so.
-4. Show the name, the description and the file list, and say that **everyone signed in with a
-   cloudcompute.com account will be able to read it**, and that nobody reviews it. Publish only after
-   a clear yes to that.
+4. Show the name, the description and the file list. Say that **only they will see it at first, and
+   the library's owner can read it and may approve it for everyone signed in**. Publish only after a
+   clear yes to that.
 5. Call `publish_skill` with the full content of every file.
 6. Call `read_skill` with the name to confirm it is there, then tell them what it is called.
 
 ## Update
 
-Pass `replace: true`. It replaces every file, so send the complete set, not only what changed. Use it
+Pass `replace: true`. It replaces every file, so send the complete set, not only what changed. If the
+skill was approved for everyone, the update makes it theirs alone until it is approved again. Use it
 only when they mean to update a skill they published. If a new skill's name is taken, choose another
 name with them.
 

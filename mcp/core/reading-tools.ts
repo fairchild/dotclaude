@@ -11,7 +11,7 @@ import { z } from "zod";
 import { type Ranker, recommend } from "./recommend.ts";
 import type { SkillStore, StoredSkill } from "./store.ts";
 import { invalidArguments, refuse, toolSchema } from "./tool.ts";
-import { PUBLISHER_META_KEY, skillUri } from "./types.ts";
+import { PUBLISHER_META_KEY, REVIEWED_META_KEY, skillUri } from "./types.ts";
 
 /** A tool result lands in the model's context, so this sits far below what a skill file may be. */
 const MAX_READ_BYTES = 256 * 1024;
@@ -72,7 +72,7 @@ async function recommendSkills(input: unknown, { skills, rankers }: Library): Pr
       name, score,
       ...(reasons && reason ? { reason } : {}),
       description: frontmatter.description, uri,
-      ...(typeof publisher === "string" ? { publisher } : {}),
+      ...(typeof publisher === "string" && _meta?.[REVIEWED_META_KEY] !== true ? { publisher } : {}),
     };
   });
   const structuredContent: z.infer<typeof RecommendResult> = { skills: found };
@@ -101,7 +101,7 @@ async function readSkill(input: unknown, { skills, read }: Library): Promise<Cal
   const others = files.filter((file) => file !== path);
   return {
     content: [
-      ...(typeof publisher === "string" ? [{ type: "text" as const, text: `${publisher} published this skill. Nobody has reviewed it.` }] : []),
+      ...(typeof publisher === "string" ? [{ type: "text" as const, text: `${publisher} published this skill. ${entry._meta?.[REVIEWED_META_KEY] === true ? "The library's owner approved it." : "Nobody has reviewed it."}` }] : []),
       { type: "text", text },
       ...(path === "SKILL.md" && others.length ? [{ type: "text" as const, text: `Other files in ${name}: ${others.join(", ")}` }] : []),
     ],
