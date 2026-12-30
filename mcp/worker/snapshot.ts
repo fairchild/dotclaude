@@ -245,8 +245,8 @@ const ADD_TO_CLAUDE = {
   // The command breaks only before the flag, and Copy shows only where a script can copy.
   html: `<section class="mcp-connect" aria-labelledby="add-to-claude"><h2 id="add-to-claude">Add it to Claude Code</h2>
 <div class="install-row"><pre><code id="plugin-install">${PLUGIN_INSTALL.replace(/--.*/, '<span class="nowrap">$&</span>')}</code></pre><button type="button" id="copy-plugin" aria-live="polite" hidden>Copy</button></div>
-<p>Then type <code>/cloudcompute:start</code>, and Claude finds a skill for what you are working on. You need no account. If Claude Code says a server needs authentication, that is an optional chat you can skip.</p>
-<p class="meta"><a href="${PLUGIN_README}">What the plugin adds, and how to install it on claude.ai</a></p>
+<p>Then type <code>/cloudcompute:start</code>, and Claude shows you around and finds a skill for what you are working on. You need no account.</p>
+<p class="meta"><a href="${PLUGIN_README}">How it works, and how to install it on claude.ai</a></p>
 <script>{
   const button = document.getElementById("copy-plugin");
   button.hidden = !navigator.clipboard;
@@ -259,7 +259,7 @@ const ADD_TO_CLAUDE = {
 `,
   markdown: `## Add it to Claude Code
 
-In Claude Code, \`${PLUGIN_INSTALL}\` connects this library, and \`/cloudcompute:start\` finds a skill for the work in hand. The [plugin's README](${PLUGIN_README}) says what else it adds and how to install it on claude.ai.
+In Claude Code, \`${PLUGIN_INSTALL}\` connects this library, and \`/cloudcompute:start\` gives a short tour and finds a skill for the work in hand. The [plugin's README](${PLUGIN_README}) says how it works and how to install it on claude.ai.
 
 `,
 };
