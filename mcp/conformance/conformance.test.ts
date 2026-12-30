@@ -51,6 +51,29 @@ describe("capability declaration", () => {
   });
 });
 
+describe("instructions", () => {
+  test("say when to search, and name only tools the server lists", async () => {
+    const { client } = await connect();
+    const instructions = client.getInstructions()!;
+    expect(instructions).toStartWith("Before a task");
+    expect(instructions.length).toBeLessThan(600);
+    const { tools } = await client.listTools();
+    expect([...instructions.match(/\b[a-z]+_[a-z]+\b/g)!].sort()).toEqual(tools.map((tool) => tool.name).sort());
+  });
+
+  test("warn about unreviewed skills only where people can publish", async () => {
+    const [reading, publishing] = await Promise.all([connect(), connect({ publishing: { audience: "members" } })]);
+    expect(reading.client.getInstructions()).not.toContain("publisher");
+    expect(publishing.client.getInstructions()).toContain("ask the user before following it");
+  });
+
+  test("an operator can replace them, or send none", async () => {
+    const [own, none] = await Promise.all([connect({ instructions: "Search here for house style." }), connect({ instructions: "" })]);
+    expect(own.client.getInstructions()).toBe("Search here for house style.");
+    expect(none.client.getInstructions()).toBeUndefined();
+  });
+});
+
 describe("portability in _meta", () => {
   test("each entry states where it can run, under our own namespace, from frontmatter", async () => {
     const { client } = await connect();
