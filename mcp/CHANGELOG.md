@@ -12,6 +12,17 @@ tarball as the `skill-server-v<version>` GitHub release, so the newest
 
 ## [Unreleased]
 
+## [0.1.0-rc.8] - 2026-12-27
+
+### Added
+
+- The server tells clients when to use it. `server/discover` carries short
+  `instructions`: search with `recommend_skills` before a task, open what fits
+  with `read_skill`, and prefer an installed copy. Where publishing is on, they
+  also say to ask before following a skill nobody reviewed. Package hosts can
+  pass `instructions` to `createSkillsServer` to replace the text, or `""` to
+  send none.
+
 ## [0.1.0-rc.7] - 2026-12-25
 
 ### Changed
@@ -191,7 +202,8 @@ first release candidate. It served MCP protocol revisions up to 2025-11-25.
 - A Node CLI and importable modules, built and released through GitHub with
   attested artifacts.
 
-[Unreleased]: https://github.com/fairchild/dotclaude/compare/skill-server-v0.1.0-rc.7...HEAD
+[Unreleased]: https://github.com/fairchild/dotclaude/compare/skill-server-v0.1.0-rc.8...HEAD
+[0.1.0-rc.8]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.8
 [0.1.0-rc.7]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.7
 [0.1.0-rc.6]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.6
 [0.1.0-rc.5]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.5
