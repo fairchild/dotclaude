@@ -47,7 +47,7 @@ change to what the mod can do.
 ## Install
 
 In a cloud environment, the setup script line from the main README's
-[Cloud sessions](../README.md#cloud-sessions) installs `usage-meter` and `compaction` with the
+[Cloud sessions](../docs/cloud-sessions.md) installs `usage-meter` and `compaction` with the
 rest of the bundle, as a directory marketplace named `dotclaude`. `DOTCLAUDE_MODS` on that line
 narrows them, and `DOTCLAUDE_MODS=none` leaves them out.
 
@@ -94,6 +94,43 @@ On a machine, install them from this repository's marketplace, as the main READM
 The mods load only from user settings: declared in a repository's `.claude/settings.json`, they do
 not load.
 
+### In an image or setup script
+
+In a setup script — a cloud agent's, a devcontainer's, any image built before Claude Code is signed in — there is no CLI to call, so write the two mods and the settings keys directly. Needs `curl`, `tar` and `python3`; no root, no authentication:
+
+```bash
+root="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"; tmp="$(mktemp -d)"
+curl -fsSL --retry 2 https://github.com/fairchild/dotclaude/archive/refs/heads/main.tar.gz | tar -xz -C "$tmp"
+mkdir -p "$root/mods/.claude-plugin"
+cp -R "$tmp"/*/mods/compaction "$tmp"/*/mods/usage-meter "$root/mods/"; rm -rf "$tmp"
+printf '%s' '{"name":"dotclaude","owner":{"name":"Michael Fairchild"},"plugins":[{"name":"usage-meter","source":"./usage-meter"},{"name":"compaction","source":"./compaction"}]}' \
+  > "$root/mods/.claude-plugin/marketplace.json"
+python3 - "$root" <<'EOF'
+import json, pathlib, sys
+p = pathlib.Path(sys.argv[1], "settings.json")
+s = json.loads(p.read_text()) if p.exists() else {}
+s.setdefault("extraKnownMarketplaces", {})["dotclaude"] = {
+    "source": {"source": "directory", "path": str(pathlib.Path(sys.argv[1], "mods"))}}
+s.setdefault("enabledPlugins", {}).update(
+    {"usage-meter@dotclaude": True, "compaction@dotclaude": True})
+p.parent.mkdir(parents=True, exist_ok=True)
+p.write_text(json.dumps(s, indent=2) + "\n")
+EOF
+```
+
+The mods become a directory marketplace named `dotclaude`, so their plugin IDs match a machine that installed them from GitHub, and they load from the first session. It merges into an existing `settings.json` rather than replacing it, and rerunning it changes nothing. For a whole cloud environment rather than the mods alone, [Cloud sessions](../docs/cloud-sessions.md) is the one line that carries skills and settings too.
+
+## Tools
+
+| Mod | Tool | What you get |
+|-----|------|--------------|
+| `usage-meter` | `mcp__usage-meter__reading` | The account's five-hour and seven-day windows: how much is used and when each resets. Ask "how much usage is left?" |
+| `compaction` | `mcp__compaction__context` | Where the session sits against its context goal, the request floor and the prepare point. Ask "how's my context?" |
+| | `mcp__compaction__request` | Records a `/compact` with instructions for the summary, the reasoning for compacting now, and optionally a `resume` prompt; the mod runs it once the turn ends, then submits the resume prompt (or a generic one) so the session carries on rather than waiting idle. Say "compact when this turn is done, keeping the merge order" |
+| `whoami` | none | One dim transcript line at session start: the signed-in account, the claude-as profile or plain `claude`, and the week's usage, flagged `⚠` when the login isn't the account `CLAUDE_AS_ACCOUNT` declares ([claude-as](../skills/claude-as/SKILL.md#declare-each-profiles-account)) |
+
+The point of `request` over plain `/compact`: the engine's automatic compaction takes no instructions, so it decides for itself what survives. A thread that asks gets to say what must not be lost. Each request is kept, reasoning included, so the points can be judged against the moments they were asked for.
+
 ## Taking an update
 
 An install from GitHub tracks commits (no pinned `version`, above), so a merge to `main` reaches an
@@ -115,7 +152,7 @@ more of what matters than a cut that lands mid-thought, and a thread that is in 
 live work can do better by carrying on than by compacting on schedule.
 
 One number is worth setting, `goalTokens`: 300,000 unless the manifest's `userConfig` says
-otherwise (`/config`, or `claude plugin configure compaction`). The two points the mod judges a
+otherwise (`/config` in a session, or `claude plugin configure compaction` from a terminal). The two points the mod judges a
 request against follow from it, and either takes an override:
 
 | Point | Derivation | At a 300k goal | What it does |

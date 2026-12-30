@@ -36,7 +36,7 @@ and both already exist. A plugin with declared dependencies does not load withou
 install that cannot resolve both leaves shipyard unusable rather than degraded.
 
 In a cloud environment the setup line in the main README's
-[Cloud sessions](../../../README.md#cloud-sessions) installs all three with the bundle. The reviewer
+[Cloud sessions](../../../docs/cloud-sessions.md) installs all three with the bundle. The reviewer
 seat was written with cloud sessions in mind: `gh pr` goes through GraphQL, which answers `403`
 there, so [`posting.md`](skills/reviewer/references/posting.md) posts through REST everywhere.
 
