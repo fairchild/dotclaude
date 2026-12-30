@@ -17,7 +17,7 @@ It asks for two things:
 
 From a terminal, `claude plugin install` doesn't ask. Install there, then run
 `/plugin configure cloudcompute-inbox@dotclaude` in a session. Until both are set, the inbox
-doesn't show in `/mcp`, and the rest works.
+doesn't show in `/mcp`.
 
 If `/mcp` shows **config issue**, the address isn't a web address. If it shows ✘, Claude Code can't
 reach it. Change either with the same `/plugin configure`. Pressing Esc at the questions still leaves
