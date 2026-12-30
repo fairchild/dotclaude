@@ -12,6 +12,18 @@ tarball as the `skill-server-v<version>` GitHub release, so the newest
 
 ## [Unreleased]
 
+## [0.1.0-rc.11] - 2026-12-30
+
+### Added
+
+- `https://skills-preview.cloudcompute.com`, a second copy of the hosted service
+  with its own sign-in and published skills. Each release deploys and checks it
+  before production.
+
+### Changed
+
+- The sign-in and review pages name the site they are on.
+
 ## [0.1.0-rc.10] - 2026-12-30
 
 ### Changed
@@ -232,7 +244,8 @@ first release candidate. It served MCP protocol revisions up to 2025-11-25.
 - A Node CLI and importable modules, built and released through GitHub with
   attested artifacts.
 
-[Unreleased]: https://github.com/fairchild/dotclaude/compare/skill-server-v0.1.0-rc.10...HEAD
+[Unreleased]: https://github.com/fairchild/dotclaude/compare/skill-server-v0.1.0-rc.11...HEAD
+[0.1.0-rc.11]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.11
 [0.1.0-rc.10]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.10
 [0.1.0-rc.9]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.9
 [0.1.0-rc.8]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.8

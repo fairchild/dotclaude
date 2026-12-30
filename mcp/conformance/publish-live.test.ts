@@ -57,7 +57,7 @@ describe.skipIf(!packaged)("publishing on the Workers runtime", () => {
       .replace(/PUBLIC_ORIGIN = .*/, `PUBLIC_ORIGIN = "${origin}"`)
       .replace(/AUTH_ORIGIN = .*/, `AUTH_ORIGIN = "http://127.0.0.1:${auth.port}"`)
       .replace(/AUTH_CLIENT_ID = .*/, 'AUTH_CLIENT_ID = "skills-test"\nREVIEWER_SUB = "owner"')}`);
-    worker = Bun.spawn([join(import.meta.dir, "../node_modules/.bin/wrangler"), "dev", "--config", config, "--ip", "127.0.0.1", "--port", String(port), "--persist-to", state],
+    worker = Bun.spawn([join(import.meta.dir, "../node_modules/.bin/wrangler"), "dev", "--config", config, "--env", "", "--ip", "127.0.0.1", "--port", String(port), "--persist-to", state],
       { stdout: "ignore", stderr: "inherit", env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
     for (let i = 0; i < 40; i++) {
       if (await fetch(`${origin}/manifest.json`).then((r) => r.ok, () => false)) return;
@@ -177,6 +177,7 @@ describe.skipIf(!packaged)("publishing on the Workers runtime", () => {
       return { html, response, form: { name: "shared", version: /name="version" value="([0-9a-f]+)"/.exec(html)![1]!, decision: "approve" } };
     };
     const first = await read();
+    expect(first.html).toContain(`<p class="eyebrow">${new URL(origin).host}</p>`);
     expect(first.html).toContain("Look[U+200B]here[U+034F][U+2800] &#60;script&#62;");
     expect(first.response.headers.get("Content-Security-Policy")).toContain("default-src 'none'");
     const decide = (form: Record<string, string>, from = origin) => browse(`${origin}/review`, { method: "POST", headers: { Origin: from }, body: new URLSearchParams(form) });

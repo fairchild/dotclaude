@@ -8,14 +8,15 @@ async function get(path, options = {}) {
   return response;
 }
 let version;
-for (let attempt = 0; attempt < 12; attempt++) {
+// Three minutes, because a new custom domain waits for its certificate.
+for (let attempt = 0; attempt < 36; attempt++) {
   try { version = await (await get(`/version.json?commit=${process.env.GITHUB_SHA}`)).json(); if (version.sourceSha === process.env.GITHUB_SHA) break; } catch {}
   await new Promise(resolve => setTimeout(resolve, 5000));
 }
-assert.equal(version?.sourceSha, process.env.GITHUB_SHA, 'production commit mismatch');
-if (evidence) assert.equal(version.identity, JSON.parse(readFileSync(evidence, 'utf8')).identity, 'production code identity mismatch');
+assert.equal(version?.sourceSha, process.env.GITHUB_SHA, 'deployed commit mismatch');
+if (evidence) assert.equal(version.identity, JSON.parse(readFileSync(evidence, 'utf8')).identity, 'deployed code identity mismatch');
 const home = await get('/');
-if (service === 'skills') {
+if (service.startsWith('skills')) {
   assert.equal(home.headers.get('strict-transport-security'), 'max-age=31536000', '/: HSTS');
   assert.match(home.headers.get('content-security-policy') ?? '', /^frame-ancestors 'none'$/, '/: framing policy');
   await get('/llms.txt');
@@ -40,7 +41,7 @@ if (service === 'skills') {
     } } }),
   })).json();
   assert((await mcp(1, 'skills/list')).result?.skills.length > 0, '/mcp: skills/list');
-  assert.equal((await mcp(2, 'server/discover')).result?._meta?.['io.modelcontextprotocol/serverInfo']?.name, 'dotclaude-skills-hosted', '/mcp: server/discover');
+  assert.equal((await mcp(2, 'server/discover')).result?._meta?.['io.modelcontextprotocol/serverInfo']?.name, service === 'skills-preview' ? 'dotclaude-skills-preview' : 'dotclaude-skills-hosted', '/mcp: server/discover');
 } else {
   const catalog = await (await get('/data.json')).json();
   assert(catalog.skills.length > 0);

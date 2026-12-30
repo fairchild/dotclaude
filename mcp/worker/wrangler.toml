@@ -58,3 +58,29 @@ enabled = true
 [[analytics_engine_datasets]]
 binding = "METRICS"
 dataset = "skills_mcp_usage"
+
+# https://skills-preview.cloudcompute.com runs the same code and library before production does, with
+# its own sign-in, published skills and usage numbers. Wrangler doesn't inherit these bindings, so
+# one added above needs adding here.
+[env.preview]
+name = "dotclaude-skills-preview"
+routes = [{ pattern = "skills-preview.cloudcompute.com", custom_domain = true }]
+
+[env.preview.vars]
+POSTHOG_HOST = "https://us.i.posthog.com"
+SERVER_NAME = "dotclaude-skills-preview"
+PUBLIC_ORIGIN = "https://skills-preview.cloudcompute.com"
+AUTH_ORIGIN = "https://auth-preview.cloudcompute.com"
+AUTH_CLIENT_ID = "PENDING"
+
+[[env.preview.kv_namespaces]]
+binding = "OAUTH_KV"
+id = "00000000000000000000000000000000"
+
+[[env.preview.durable_objects.bindings]]
+name = "SHELF"
+class_name = "Shelf"
+
+[[env.preview.analytics_engine_datasets]]
+binding = "METRICS"
+dataset = "skills_mcp_usage_preview"

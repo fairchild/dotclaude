@@ -16,7 +16,7 @@ import {
 } from "@cloudflare/workers-oauth-provider";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
-import { escape, page, redirect } from "./page.ts";
+import { escape, pagesOf, redirect, type Page } from "./page.ts";
 import { REVIEW, review } from "./review.ts";
 import type { Person, ShelfStub } from "./shelf.ts";
 
@@ -60,7 +60,7 @@ function keysOf(issuer: string): ReturnType<typeof createRemoteJWKSet> {
   return keys;
 }
 
-function consentPage(details: ConsentDescription, handle: string, headers: Headers): Response {
+function consentPage(page: Page, details: ConsentDescription, handle: string, headers: Headers): Response {
   const name = displayName(details.clientName) || "this app";
   const app = escape(name);
   return page(`Connect ${name}?`, `
@@ -71,16 +71,18 @@ ${details.redirectIsLoopback ? "<p><strong>This sends access to an app on your c
 <button class="primary" name="decision" value="approve">Continue to sign in</button> <button name="decision" value="deny">Cancel</button></form>`, 200, headers);
 }
 
-const startAgain = (reason: string) => page("Start again", `<p class="description">${escape(reason)}</p><p>Go back to your app and connect again.</p>`, 400);
+const startAgain = (page: Page, reason: string) => page("Start again", `<p class="description">${escape(reason)}</p><p>Go back to your app and connect again.</p>`, 400);
 
 export class SignIn {
   private readonly origin: string;
+  private readonly page: Page;
   private readonly resource: string;
   private readonly issuer: string;
   private readonly server: OAuthAuthorizationServer<Configured>;
 
   private constructor(private readonly env: Configured) {
     this.origin = new URL(env.PUBLIC_ORIGIN).origin;
+    this.page = pagesOf(this.origin);
     this.resource = `${this.origin}/mcp`;
     this.issuer = `${new URL(env.AUTH_ORIGIN).origin}/api/auth`;
     this.server = new OAuthAuthorizationServer<Configured>({
@@ -148,8 +150,8 @@ export class SignIn {
       return new Response("Method not allowed", { status: 405, headers: { Allow: pathname === CALLBACK ? "GET" : "GET, POST" } });
     } catch (error) {
       // Anyone can register a client, so before consent an error stays here instead of forwarding to its address.
-      if (error instanceof AuthorizationError) return error.redirectTo && !(pathname === AUTHORIZE && request.method === "GET") ? redirect(error.redirectTo) : startAgain(error.description || "This request is not valid.");
-      if (error instanceof CimdFetchError) return startAgain("The app asking for access could not be verified.");
+      if (error instanceof AuthorizationError) return error.redirectTo && !(pathname === AUTHORIZE && request.method === "GET") ? redirect(error.redirectTo) : startAgain(this.page, error.description || "This request is not valid.");
+      if (error instanceof CimdFetchError) return startAgain(this.page, "The app asking for access could not be verified.");
       throw error;
     }
   }
@@ -158,7 +160,7 @@ export class SignIn {
     const asked = await oauth.parseAuthRequest(request);
     const details = await oauth.describeConsent(asked);
     const { handle, headers } = await oauth.beginConsent(asked);
-    return consentPage(details, handle, headers);
+    return consentPage(this.page, details, handle, headers);
   }
 
   private async decide(request: Request, oauth: OAuthHelpers): Promise<Response> {
@@ -200,7 +202,7 @@ export class SignIn {
   private async startReview(request: Request): Promise<Response> {
     const [, verifier = "", nonce = "", name = ""] = cookieOf(request, STARTED)!.split(".");
     const headers = new Headers({ "Set-Cookie": cookie(STARTED, "", 0) });
-    const failed = () => page("Sign-in didn't finish", `<p><a href="${REVIEW}">Try again</a></p>`, 400, headers);
+    const failed = () => this.page("Sign-in didn't finish", `<p><a href="${REVIEW}">Try again</a></p>`, 400, headers);
     const code = new URL(request.url).searchParams.get("code");
     if (!code) return failed();
     try {

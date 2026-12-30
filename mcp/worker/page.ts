@@ -2,7 +2,10 @@
 
 export const escape = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
-export function page(title: string, body: string, status = 200, headers = new Headers()): Response {
+export type Page = (title: string, body: string, status?: number, headers?: Headers) => Response;
+
+/** Pages that say which site they are on, so preview can't be taken for production. */
+export const pagesOf = (origin: string): Page => (title, body, status = 200, headers = new Headers()) => {
   headers.set("Content-Type", "text/html; charset=utf-8");
   headers.set("Cache-Control", "no-store");
   if (!headers.has("Referrer-Policy")) headers.set("Referrer-Policy", "no-referrer");
@@ -11,8 +14,8 @@ export function page(title: string, body: string, status = 200, headers = new He
   return new Response(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark"><title>${escape(title)}</title><link rel="stylesheet" href="/library.css"></head>
-<body><main class="consent"><header><p class="eyebrow">skills.cloudcompute.com</p><h1>${escape(title)}</h1></header>${body}</main></body></html>`, { status, headers });
-}
+<body><main class="consent"><header><p class="eyebrow">${escape(new URL(origin).host)}</p><h1>${escape(title)}</h1></header>${body}</main></body></html>`, { status, headers });
+};
 
 export const redirect = (location: string, headers = new Headers()) => {
   headers.set("Location", location);

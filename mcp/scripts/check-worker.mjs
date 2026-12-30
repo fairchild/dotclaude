@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 const origin = 'http://127.0.0.1:8798';
-const proc = spawn(resolve('node_modules/.bin/wrangler'), ['dev', '--config', '.worker-package/wrangler.toml', '--port', '8798'], { stdio: 'inherit', env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
+const proc = spawn(resolve('node_modules/.bin/wrangler'), ['dev', '--config', '.worker-package/wrangler.toml', '--env', '', '--port', '8798'], { stdio: 'inherit', env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
 try {
   let ready = false;
   for (let i = 0; i < 60; i++) {

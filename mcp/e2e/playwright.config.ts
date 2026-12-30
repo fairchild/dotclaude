@@ -26,7 +26,7 @@ export default defineConfig({
     permissions: ["clipboard-read", "clipboard-write"],
   },
   webServer: {
-    command: `bun run build && ./node_modules/.bin/wrangler dev --config worker/wrangler.toml --ip 127.0.0.1 --port ${port}`,
+    command: `bun run build && ./node_modules/.bin/wrangler dev --config worker/wrangler.toml --env '' --ip 127.0.0.1 --port ${port}`,
     cwd: "..",
     url: `${origin}/manifest.json`,
     reuseExistingServer: !process.env.CI,
