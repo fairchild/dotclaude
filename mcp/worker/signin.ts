@@ -40,6 +40,8 @@ const CALLBACK = "/oauth/callback";
 /** Browsers accept a __Host- cookie only from this exact host, so a sibling site can't plant one. */
 const SESSION = "__Host-skills-review";
 const STARTED = "__Host-skills-review-start";
+/** The skill someone was opening when they were sent to sign in, kept so they return to it. */
+const SKILL_NAME = /^[a-z0-9-]{1,64}$/;
 const METADATA = "/.well-known/oauth-protected-resource";
 const PROVIDER_PATHS = new Set(["/.well-known/oauth-authorization-server", "/oauth/register", "/oauth/token"]);
 
@@ -184,16 +186,19 @@ export class SignIn {
   /** The review page for whoever is signed in there, or a trip to sign in. */
   private async review(request: Request): Promise<Response> {
     if (request.method !== "GET" && request.method !== "POST") return new Response("Method not allowed", { status: 405, headers: { Allow: "GET, POST" } });
+    // Read before any answer: the runtime can drop the connection when a body is left unread.
+    const form = request.method === "POST" ? await request.formData().catch(() => new FormData()) : undefined;
     const session = cookieOf(request, SESSION);
     const person = session && await this.verify(session).catch(() => undefined);
-    if (person) return review(request, { person, reviewer: this.env.REVIEWER_SUB, origin: this.origin, shelf: this.shelf() });
+    if (person) return review(request, { person, reviewer: this.env.REVIEWER_SUB, origin: this.origin, shelf: this.shelf(), form });
     const [state, verifier, nonce] = [random(), random(), random()];
-    return this.leave(state, verifier, nonce, new Headers({ "Set-Cookie": cookie(STARTED, [state, verifier, nonce].join("."), 600) }));
+    const name = String(form?.get("name") ?? new URL(request.url).searchParams.get("name") ?? "");
+    return this.leave(state, verifier, nonce, new Headers({ "Set-Cookie": cookie(STARTED, [state, verifier, nonce, SKILL_NAME.test(name) ? name : ""].join("."), 600) }));
   }
 
   /** Back from signing in for the review page. The cookie ties the answer to the browser that asked. */
   private async startReview(request: Request): Promise<Response> {
-    const [, verifier = "", nonce = ""] = cookieOf(request, STARTED)!.split(".");
+    const [, verifier = "", nonce = "", name = ""] = cookieOf(request, STARTED)!.split(".");
     const headers = new Headers({ "Set-Cookie": cookie(STARTED, "", 0) });
     const failed = () => page("Sign-in didn't finish", `<p><a href="${REVIEW}">Try again</a></p>`, 400, headers);
     const code = new URL(request.url).searchParams.get("code");
@@ -206,7 +211,7 @@ export class SignIn {
       console.error("review sign-in failed:", error instanceof Error ? error.message : "unknown error");
       return failed();
     }
-    return redirect(REVIEW, headers);
+    return redirect(SKILL_NAME.test(name) ? `${REVIEW}?name=${name}` : REVIEW, headers);
   }
 
   private async finish(request: Request, oauth: OAuthHelpers): Promise<Response> {

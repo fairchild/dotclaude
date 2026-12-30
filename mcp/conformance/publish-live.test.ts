@@ -157,7 +157,7 @@ describe.skipIf(!packaged)("publishing on the Workers runtime", () => {
   test("a published skill is its publisher's alone until the reviewer approves that version", async () => {
     const ada = await signIn("ada", "Ada");
     const bo = await signIn("bo:1", "Bo");
-    expect((await (await publish({ files: files("shared", "Look\u200bhere <script>") }, ada)).json() as any).result.content[0].text).toContain("you alone");
+    expect((await (await publish({ files: files("shared", "Look\u200bhere\u034f\u2800 <script>") }, ada)).json() as any).result.content[0].text).toContain("you alone");
     expect([(await names(ada)).includes("shared"), (await names(bo)).includes("shared")]).toEqual([true, false]);
     expect((await (await send("resources/read", { uri: "skill://shared/SKILL.md" }, bo)).json() as any).error.code).toBe(-32602);
 
@@ -168,6 +168,8 @@ describe.skipIf(!packaged)("publishing on the Workers runtime", () => {
     expect(refused).not.toContain("shared");
 
     const { browse, cookies } = await reviewing("owner");
+    // Signing in returns to the skill that was asked for.
+    expect(await (await browse(`${origin}/review?name=shared`)).text()).toContain('name="version"');
     expect(await (await browse(`${origin}/review`)).text()).toContain("/review?name=shared");
     const read = async () => {
       const response = await browse(`${origin}/review?name=shared`);
@@ -175,10 +177,11 @@ describe.skipIf(!packaged)("publishing on the Workers runtime", () => {
       return { html, response, form: { name: "shared", version: /name="version" value="([0-9a-f]+)"/.exec(html)![1]!, decision: "approve" } };
     };
     const first = await read();
-    expect(first.html).toContain("Look[U+200B]here &#60;script&#62;");
+    expect(first.html).toContain("Look[U+200B]here[U+034F][U+2800] &#60;script&#62;");
     expect(first.response.headers.get("Content-Security-Policy")).toContain("default-src 'none'");
     const decide = (form: Record<string, string>, from = origin) => browse(`${origin}/review`, { method: "POST", headers: { Origin: from }, body: new URLSearchParams(form) });
-    expect((await decide(first.form, "https://irc.cloudcompute.com")).status).toBe(403);
+    // Like an upload refused above, a form refused without being read takes the local runtime down.
+    for (let i = 0; i < 20; i++) expect((await decide(first.form, "https://irc.cloudcompute.com")).status).toBe(403);
     expect(await names(bo)).not.toContain("shared");
     expect((await decide(first.form)).status).toBe(200);
     expect(await names(bo)).toContain("shared");

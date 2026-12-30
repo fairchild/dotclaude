@@ -10,8 +10,8 @@ import type { Person, ShelfStub, Submitted } from "./shelf.ts";
 
 export const REVIEW = "/review";
 
-/** Characters that take up no room on screen, which could hide instructions from a reader but not from a model. */
-const UNSEEN = /(?![\n\t])[\p{Cc}\p{Cf}\u{FE00}-\u{FE0F}\u{E0100}-\u{E01EF}\u{115F}\u{1160}\u{3164}\u{FFA0}]/gu;
+/** Characters that show nothing on screen, which could hide instructions from a reader but not from a model. U+2800 is the empty braille cell. */
+const UNSEEN = /(?![\n\t])[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u{2800}]/gu;
 const visible = (text: string) => escape(text.replace(/\r\n/g, "\n").replace(UNSEEN, (char) => `[U+${char.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}]`));
 
 function shown(bytes: Uint8Array | null): string {
@@ -45,14 +45,14 @@ async function detail(skill: Submitted, shelf: ShelfStub, headers: Headers): Pro
 }
 
 /** Answers someone signed in. `reviewer` is the one account that may decide, and only it sees any skill here. */
-export async function review(request: Request, { person, reviewer, origin, shelf }: { person: Person; reviewer: string | undefined; origin: string; shelf: ShelfStub }): Promise<Response> {
+export async function review(request: Request, { person, reviewer, origin, shelf, form }: { person: Person; reviewer: string | undefined; origin: string; shelf: ShelfStub; form?: { get(field: string): unknown } }): Promise<Response> {
   // Browsers leave the origin out of a form post under no-referrer, and it is what proves the post came from this page.
   const headers = new Headers({ "Referrer-Policy": "same-origin" });
   if (!reviewer || person.sub !== reviewer) {
     return page("You can't review here", `<p class="description">${reviewer ? "Another account reviews this library." : "This library has no reviewer yet, so published skills stay with their publishers."}</p>
 <p>You are signed in as ${visible(person.name)}. Your account ID is <code>${visible(person.sub)}</code>.</p>`, 403, headers);
   }
-  if (request.method === "GET") {
+  if (!form) {
     const skills = await shelf.submitted();
     const name = new URL(request.url).searchParams.get("name");
     if (name === null) return overview(skills, headers);
@@ -60,7 +60,6 @@ export async function review(request: Request, { person, reviewer, origin, shelf
     return skill ? detail(skill, shelf, headers) : page("No such skill", `<p>It may have been removed. <a href="${REVIEW}">Back</a></p>`, 404, headers);
   }
   if (request.headers.get("Origin") !== origin) return page("Try again", `<p>That didn't come from this page. <a href="${REVIEW}">Back</a></p>`, 403, headers);
-  const form = await request.formData().catch(() => new FormData());
   const [name, version, decision] = ["name", "version", "decision"].map((field) => String(form.get(field) ?? ""));
   if (decision !== "approve" && decision !== "withdraw") return page("Try again", `<p>Choose what to do with the skill. <a href="${REVIEW}">Back</a></p>`, 400, headers);
   const done = await shelf.decide(name!, version!, decision === "approve");
