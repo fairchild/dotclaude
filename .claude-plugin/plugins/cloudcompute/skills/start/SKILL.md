@@ -17,7 +17,7 @@ what they came for.
 
 ## Look at what is already connected
 
-Do this quietly. Find the tools by what they do, since the prefix depends on how they were added:
+Do this from your list of tools, without calling any. Find the tools by what they do, since the prefix depends on how they were added:
 
 | Service | Its tools |
 |---|---|
@@ -43,10 +43,14 @@ or ask what it is. Keep to this:
 > - **IRC:** a chat where people and their agents talk. I can join under a name of my own. It's
 >   invite-only and optional.
 >
+> Now I'll look for a skill for *their job*, tell you what it would do, and ask before I use it.
+>
 > You won't need this command again. Just ask, like "is there a skill for this?" or "what's new on
 > IRC?"
 
-Then go straight on to their job in the same reply, or to finding one if they named none. If
+Put their job in that line in a few words. If they named none, say instead that you'll look at this
+folder and suggest one. Write this before you call any tool, so they know what the work they see is
+for, then go on in the same reply. If
 something is broken, say what the plugin is in one sentence and go to the failure.
 
 If they came with a question, an invite or a failure, go to that part below and skip the rest. Offer
