@@ -35,6 +35,8 @@ export type Portability = "portable" | "machine-bound";
 
 /** Who published a skill that nobody reviewed. Library skills don't carry it. */
 export const PUBLISHER_META_KEY = "com.cloudcompute.skills/publisher";
+/** True on a published skill that someone answerable for the library has approved. */
+export const REVIEWED_META_KEY = "com.cloudcompute.skills/reviewed";
 
 export const SkillEntrySchema = z.object({
   _meta: z.record(z.string(), z.unknown()).optional(),

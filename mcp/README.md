@@ -133,11 +133,30 @@ agent to. The server offers two more tools:
 
 Reading stays anonymous. The first call to either tool answers `401`, which a
 client such as Claude turns into a cloudcompute.com sign-in, and then retries.
-From then on that client also lists what other people have published. Those
-skills are served over MCP to signed-in callers only, and never on the website,
-in `manifest.json` or as downloads. Each names its publisher in
-`_meta["com.cloudcompute.skills/publisher"]`. Nobody reviews a published skill,
-so read it before letting an agent use it.
+From then on that client also lists that person's own skills, and the ones the
+library's owner has approved. Those are served over MCP to signed-in callers
+only, and never on the website, in `manifest.json` or as downloads. Each names
+its publisher in `_meta["com.cloudcompute.skills/publisher"]`, and says in
+`_meta["com.cloudcompute.skills/reviewed"]` whether it was approved.
+
+### Reviewing what people publish
+
+A skill is instructions that other people's agents follow, so publishing one
+shares it with nobody. Only its publisher can see it until the owner approves it
+at `https://skills.cloudcompute.com/review`. An approval covers the version that
+was on screen. Replacing the skill makes it private again.
+
+The page shows every file as text and writes out invisible characters, which could
+otherwise carry instructions a reader doesn't see. It is a page rather than a tool
+so that an agent talked into publishing something can't approve it too.
+
+The reviewer is one account, named by the Worker secret `REVIEWER_SUB`. Without it
+nothing published is shared. To set it, open `/review` and sign in, copy the
+account ID it shows, and paste it when this asks:
+
+```sh
+cd mcp && ./node_modules/.bin/wrangler secret put REVIEWER_SUB -c worker/wrangler.toml
+```
 
 A skill can have 100 files and 1 MiB in total, and a person 100 skills. Every
 signed-in listing carries each skill's frontmatter and file paths, so those have
@@ -170,7 +189,8 @@ values, is read-only, with no publishing tools and no sign-in.
    ```
 
 To turn it off again, empty `AUTH_CLIENT_ID`; published skills are kept. To
-remove someone else's skill, delete its rows from the `skills` and `files`
+stop sharing someone's skill, withdraw it at `/review`. To delete it, delete
+its rows from the `skills`, `approvals` and `files`
 tables of the `Shelf` Durable Object in Cloudflare's Data Studio. A sign-in lasts
 30 days, so closing a cloudcompute.com account ends its publishing within that
 time, not at once.

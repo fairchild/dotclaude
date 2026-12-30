@@ -98,7 +98,7 @@
       "description": "A public library of skills: how-tos that Claude follows for one kind of work, like reviewing a pull request or tightening a README. No account needed. To try it, type /cloudcompute:start and a job, like \"improve my README\". Claude looks for a skill that fits, says what it would do, and asks before using it.",
       "license": "Apache-2.0",
       "category": "services",
-      "skills": ["./skills/start"],
+      "skills": ["./skills/start", "./skills/share"],
       "mcpServers": {
         "skills": { "type": "http", "url": "https://skills.cloudcompute.com/mcp" }
       }

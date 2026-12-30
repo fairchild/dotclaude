@@ -6,6 +6,9 @@
  * server for its own /mcp and sends people to CloudCompute Auth to say who
  * they are. The order is fixed: consent to the asking app, then sign in, then
  * a token good only here. CloudCompute's own tokens are never stored or passed on.
+ *
+ * The review page signs in the same way without an asking app. Its session is the
+ * ID token in the reviewer's own browser, checked on every request.
  */
 import {
   AuthorizationError, CimdFetchError, OAuthAuthorizationServer, authorizationErrorRedirect,
@@ -13,6 +16,8 @@ import {
 } from "@cloudflare/workers-oauth-provider";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
+import { escape, page, redirect } from "./page.ts";
+import { REVIEW, review } from "./review.ts";
 import type { Person, ShelfStub } from "./shelf.ts";
 
 export interface SignInEnv {
@@ -23,21 +28,30 @@ export interface SignInEnv {
   PUBLIC_ORIGIN?: string;
   AUTH_ORIGIN?: string;
   AUTH_CLIENT_ID?: string;
+  /** The account that approves skills for everyone, by its ID at Auth. Without it nothing published is shared. */
+  REVIEWER_SUB?: string;
 }
-type Configured = Required<SignInEnv>;
+type Configured = Required<Omit<SignInEnv, "REVIEWER_SUB">> & Pick<SignInEnv, "REVIEWER_SUB">;
 interface ExecutionContext { waitUntil(promise: Promise<unknown>): void }
 
 const SCOPE = "skills";
 const AUTHORIZE = "/oauth/authorize";
 const CALLBACK = "/oauth/callback";
+/** Browsers accept a __Host- cookie only from this exact host, so a sibling site can't plant one. */
+const SESSION = "__Host-skills-review";
+const STARTED = "__Host-skills-review-start";
+/** The skill someone was opening when they were sent to sign in, kept so they return to it. */
+const SKILL_NAME = /^[a-z0-9-]{1,64}$/;
 const METADATA = "/.well-known/oauth-protected-resource";
 const PROVIDER_PATHS = new Set(["/.well-known/oauth-authorization-server", "/oauth/register", "/oauth/token"]);
 
+const cookie = (name: string, value: string, seconds: number) => `${name}=${value}; Path=/; Max-Age=${seconds}; Secure; HttpOnly; SameSite=Lax`;
+const cookieOf = (request: Request, name: string) =>
+  request.headers.get("Cookie")?.split(/; */).find((pair) => pair.startsWith(`${name}=`))?.slice(name.length + 1);
 const base64url = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64url");
 const random = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
 /** A name someone else chose, fit to show on one line. */
 const displayName = (text: string) => [...text.toWellFormed().replace(/[\p{Cc}\p{Cf}]/gu, "").trim()].slice(0, 80).join("");
-const escape = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
 const jwks = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
 function keysOf(issuer: string): ReturnType<typeof createRemoteJWKSet> {
@@ -46,23 +60,11 @@ function keysOf(issuer: string): ReturnType<typeof createRemoteJWKSet> {
   return keys;
 }
 
-function page(title: string, body: string, status = 200, headers = new Headers()): Response {
-  headers.set("Content-Type", "text/html; charset=utf-8");
-  headers.set("Cache-Control", "no-store");
-  headers.set("Referrer-Policy", "no-referrer");
-  // No form-action: browsers would apply it to the redirect that leaves for sign-in.
-  headers.set("Content-Security-Policy", "default-src 'none'; style-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'");
-  return new Response(`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark"><title>${escape(title)}</title><link rel="stylesheet" href="/library.css"></head>
-<body><main class="consent"><header><p class="eyebrow">skills.cloudcompute.com</p><h1>${escape(title)}</h1></header>${body}</main></body></html>`, { status, headers });
-}
-
 function consentPage(details: ConsentDescription, handle: string, headers: Headers): Response {
   const name = displayName(details.clientName) || "this app";
   const app = escape(name);
   return page(`Connect ${name}?`, `
-<p class="description">${app} will be able to read skills shared by signed-in members, and publish, replace or remove skills as you.</p>
+<p class="description">${app} will be able to read skills approved for signed-in members, and publish, replace or remove skills as you.</p>
 <p class="meta">Access goes to <strong>${escape(details.redirectHost)}</strong> · ${details.clientDomain ? `Published by <strong>${escape(details.clientDomain)}</strong>` : "App name not verified"}</p>
 ${details.redirectIsLoopback ? "<p><strong>This sends access to an app on your computer.</strong> Continue only if you just started connecting from it.</p>" : ""}
 <form method="post" action="${AUTHORIZE}"><input type="hidden" name="handle" value="${escape(handle)}">
@@ -70,10 +72,6 @@ ${details.redirectIsLoopback ? "<p><strong>This sends access to an app on your c
 }
 
 const startAgain = (reason: string) => page("Start again", `<p class="description">${escape(reason)}</p><p>Go back to your app and connect again.</p>`, 400);
-const redirect = (location: string, headers = new Headers()) => {
-  headers.set("Location", location);
-  return new Response(null, { status: 302, headers });
-};
 
 export class SignIn {
   private readonly origin: string;
@@ -139,7 +137,9 @@ export class SignIn {
         bearer_methods_supported: ["header"], resource_name: "CloudCompute Skills",
       }, { headers: { "Access-Control-Allow-Origin": "*", "Cache-Control": "max-age=300" } });
     }
+    if (pathname === REVIEW) return this.review(request);
     if (pathname !== AUTHORIZE && pathname !== CALLBACK) return undefined;
+    if (pathname === CALLBACK && request.method === "GET" && cookieOf(request, STARTED)?.split(".")[0] === new URL(request.url).searchParams.get("state")) return this.startReview(request);
     const oauth = this.server.getOAuthApi(this.env);
     try {
       if (pathname === CALLBACK && request.method === "GET") return await this.finish(request, oauth);
@@ -172,11 +172,46 @@ export class SignIn {
     const verifier = random();
     const nonce = random();
     const { state, headers } = await oauth.beginUpstream(approved.request, { data: { verifier, nonce }, headers: approved.headers });
+    return this.leave(state, verifier, nonce, headers);
+  }
+
+  private async leave(state: string, verifier: string, nonce: string, headers: Headers): Promise<Response> {
     const challenge = base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
     return redirect(`${this.issuer}/oauth2/authorize?${new URLSearchParams({
       client_id: this.env.AUTH_CLIENT_ID, redirect_uri: `${this.origin}${CALLBACK}`, response_type: "code",
       scope: "openid profile", code_challenge: challenge, code_challenge_method: "S256", state, nonce,
     })}`, headers);
+  }
+
+  /** The review page for whoever is signed in there, or a trip to sign in. */
+  private async review(request: Request): Promise<Response> {
+    if (request.method !== "GET" && request.method !== "POST") return new Response("Method not allowed", { status: 405, headers: { Allow: "GET, POST" } });
+    // Read before any answer: the runtime can drop the connection when a body is left unread.
+    const form = request.method === "POST" ? await request.formData().catch(() => new FormData()) : undefined;
+    const session = cookieOf(request, SESSION);
+    const person = session && await this.verify(session).catch(() => undefined);
+    if (person) return review(request, { person, reviewer: this.env.REVIEWER_SUB, origin: this.origin, shelf: this.shelf(), form });
+    const [state, verifier, nonce] = [random(), random(), random()];
+    const name = String(form?.get("name") ?? new URL(request.url).searchParams.get("name") ?? "");
+    return this.leave(state, verifier, nonce, new Headers({ "Set-Cookie": cookie(STARTED, [state, verifier, nonce, SKILL_NAME.test(name) ? name : ""].join("."), 600) }));
+  }
+
+  /** Back from signing in for the review page. The cookie ties the answer to the browser that asked. */
+  private async startReview(request: Request): Promise<Response> {
+    const [, verifier = "", nonce = "", name = ""] = cookieOf(request, STARTED)!.split(".");
+    const headers = new Headers({ "Set-Cookie": cookie(STARTED, "", 0) });
+    const failed = () => page("Sign-in didn't finish", `<p><a href="${REVIEW}">Try again</a></p>`, 400, headers);
+    const code = new URL(request.url).searchParams.get("code");
+    if (!code) return failed();
+    try {
+      const idToken = await this.exchange(code, verifier);
+      await this.verify(idToken, nonce);
+      headers.append("Set-Cookie", cookie(SESSION, idToken, 3600));
+    } catch (error) {
+      console.error("review sign-in failed:", error instanceof Error ? error.message : "unknown error");
+      return failed();
+    }
+    return redirect(SKILL_NAME.test(name) ? `${REVIEW}?name=${name}` : REVIEW, headers);
   }
 
   private async finish(request: Request, oauth: OAuthHelpers): Promise<Response> {
@@ -185,7 +220,7 @@ export class SignIn {
     if (!code) return redirect(authorizationErrorRedirect(asked, "access_denied"), headers);
     let person: Person;
     try {
-      person = await this.identify(code, data);
+      person = await this.verify(await this.exchange(code, data.verifier), data.nonce);
     } catch (error) {
       console.error("sign-in failed:", error instanceof Error ? error.message : "unknown error");
       return redirect(authorizationErrorRedirect(asked, "server_error", "Sign-in could not be completed"), headers);
@@ -201,8 +236,8 @@ export class SignIn {
     return redirect(redirectTo, headers);
   }
 
-  /** Trades the code for an ID token and reads who it names. Nothing else from Auth is kept. */
-  private async identify(code: string, { verifier, nonce }: { verifier: string; nonce: string }): Promise<Person> {
+  /** Trades the code for an ID token. Nothing else from Auth is kept. */
+  private async exchange(code: string, verifier: string): Promise<string> {
     const response = await fetch(`${this.issuer}/oauth2/token`, {
       method: "POST",
       body: new URLSearchParams({
@@ -214,10 +249,15 @@ export class SignIn {
     if (!response.ok) throw new Error(`token exchange answered ${response.status}`);
     const { id_token: idToken } = await response.json() as { id_token?: unknown };
     if (typeof idToken !== "string") throw new Error("no ID token");
+    return idToken;
+  }
+
+  /** Who an ID token names, if Auth issued it to this server within the hour. */
+  private async verify(idToken: string, nonce?: string): Promise<Person> {
     const { payload } = await jwtVerify(idToken, keysOf(this.issuer), {
-      issuer: this.issuer, audience: this.env.AUTH_CLIENT_ID, algorithms: ["EdDSA"], requiredClaims: ["sub", "exp", "iat"],
+      issuer: this.issuer, audience: this.env.AUTH_CLIENT_ID, algorithms: ["EdDSA"], requiredClaims: ["sub", "exp", "iat"], maxTokenAge: "1h",
     });
-    if (payload.nonce !== nonce) throw new Error("nonce mismatch");
+    if (nonce !== undefined && payload.nonce !== nonce) throw new Error("nonce mismatch");
     if (!payload.sub || payload.sub.length > 200) throw new Error("unusable subject");
     const name = typeof payload.name === "string" ? displayName(payload.name) : "";
     return { sub: payload.sub, name: name || "A cloudcompute.com member" };

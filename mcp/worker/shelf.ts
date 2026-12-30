@@ -1,13 +1,17 @@
 /**
  * Skills that signed-in people published, in one SQLite Durable Object.
  *
+ * Publishing shares a skill with nobody: only its publisher sees it until the library's owner
+ * approves that version, and replacing it takes the approval away.
+ *
  * A name belongs to whoever publishes it first. One object handles every write
  * in turn, so two people cannot both claim a name, and a skill's files change
  * together with the entry that lists their digests.
  */
+import { createHash } from "node:crypto";
 import { DurableObject } from "cloudflare:workers";
 
-import { PUBLISHER_META_KEY, PublishRefused, SnapshotStore, type Publisher, type SkillStore, type StoredSkill, type Submission } from "../http.ts";
+import { PUBLISHER_META_KEY, REVIEWED_META_KEY, PublishRefused, SnapshotStore, type Publisher, type SkillStore, type StoredSkill, type Submission } from "../http.ts";
 
 const MAX_SKILLS_PER_PERSON = 100;
 /**
@@ -17,6 +21,11 @@ const MAX_SKILLS_PER_PERSON = 100;
 export const LISTING_LIMITS = { skill: 32 * 1024, person: 256 * 1024, everyone: 8 * 1024 * 1024 };
 
 export interface Person { sub: string; name: string }
+/** A published skill as its reviewer sees it. `version` changes whenever any of its files do. */
+export interface Submitted { name: string; description: string; publisher: string; paths: string[]; updatedAt: string; version: string; approved: boolean }
+const versionOf = (stored: string) => createHash("sha256").update(stored).digest("hex");
+/** The rows one person may see: their own, and what was approved. */
+const VISIBLE = "(owner = ? OR name IN (SELECT name FROM approvals))";
 type Outcome = "created" | "replaced" | "exists" | "taken" | "full" | "listing" | "crowded" | "closed";
 
 export class Shelf extends DurableObject {
@@ -26,13 +35,50 @@ export class Shelf extends DurableObject {
       name TEXT PRIMARY KEY, owner TEXT NOT NULL, stored TEXT NOT NULL, updated_at TEXT NOT NULL)`);
     ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS files (
       name TEXT NOT NULL, path TEXT NOT NULL, bytes BLOB NOT NULL, PRIMARY KEY (name, path))`);
+    ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS approvals (name TEXT PRIMARY KEY, approved_at TEXT NOT NULL)");
   }
 
-  list(): StoredSkill[] {
-    return [...this.ctx.storage.sql.exec("SELECT stored FROM skills ORDER BY name")].map((row) => JSON.parse(String(row.stored)));
+  list(reader: string): StoredSkill[] {
+    const rows = this.ctx.storage.sql.exec(`SELECT stored, name IN (SELECT name FROM approvals) AS approved FROM skills WHERE ${VISIBLE} ORDER BY name`, reader);
+    return [...rows].map((row) => {
+      const stored = JSON.parse(String(row.stored)) as StoredSkill;
+      return { ...stored, entry: { ...stored.entry, _meta: { ...stored.entry._meta, [REVIEWED_META_KEY]: Boolean(row.approved) } } };
+    });
   }
 
-  read(name: string, path: string): Uint8Array | null {
+  read(reader: string, name: string, path: string): Uint8Array | null {
+    const [seen] = [...this.ctx.storage.sql.exec(`SELECT 1 AS seen FROM skills WHERE name = ? AND ${VISIBLE}`, name, reader)];
+    return seen ? this.inspect(name, path) : null;
+  }
+
+  /** Everything published, for the reviewer alone; so are the next two. */
+  submitted(): Submitted[] {
+    const rows = this.ctx.storage.sql.exec("SELECT stored, updated_at, name IN (SELECT name FROM approvals) AS approved FROM skills ORDER BY updated_at");
+    return [...rows].map((row) => {
+      const { entry } = JSON.parse(String(row.stored)) as StoredSkill;
+      const { name, description } = entry.frontmatter;
+      const resources = entry.resources === "dynamic" ? [] : entry.resources;
+      return {
+        name, description, publisher: String(entry._meta?.[PUBLISHER_META_KEY]), updatedAt: String(row.updated_at),
+        // SKILL.md first: it says what the others are for.
+        paths: resources.map(({ uri }) => uri.slice(`skill://${name}/`.length)).sort((a, b) => Number(b === "SKILL.md") - Number(a === "SKILL.md")), version: versionOf(String(row.stored)), approved: Boolean(row.approved),
+      };
+    });
+  }
+
+  /** False when the skill is no longer the version that was read. */
+  decide(name: string, version: string, approve: boolean): boolean {
+    const { sql } = this.ctx.storage;
+    return this.ctx.storage.transactionSync(() => {
+      const [row] = [...sql.exec("SELECT stored FROM skills WHERE name = ?", name)];
+      if (!row || versionOf(String(row.stored)) !== version) return false;
+      if (approve) sql.exec("INSERT OR REPLACE INTO approvals (name, approved_at) VALUES (?, ?)", name, new Date().toISOString());
+      else sql.exec("DELETE FROM approvals WHERE name = ?", name);
+      return true;
+    });
+  }
+
+  inspect(name: string, path: string): Uint8Array | null {
     const [row] = [...this.ctx.storage.sql.exec("SELECT bytes FROM files WHERE name = ? AND path = ?", name, path)];
     return row ? new Uint8Array(row.bytes as ArrayBuffer) : null;
   }
@@ -53,6 +99,7 @@ export class Shelf extends DurableObject {
       if (others(" AND owner = ?", owner) + entry.length > LISTING_LIMITS.person) return "crowded";
       if (others("") + entry.length > LISTING_LIMITS.everyone) return "closed";
       sql.exec("DELETE FROM files WHERE name = ?", name);
+      sql.exec("DELETE FROM approvals WHERE name = ?", name);
       sql.exec("INSERT OR REPLACE INTO skills (name, owner, stored, updated_at) VALUES (?, ?, ?, ?)",
         name, owner, entry, new Date().toISOString());
       for (const { path, bytes } of files) {
@@ -67,6 +114,7 @@ export class Shelf extends DurableObject {
     return this.ctx.storage.transactionSync(() => {
       if (this.owner(name) !== owner) return false;
       this.ctx.storage.sql.exec("DELETE FROM files WHERE name = ?", name);
+      this.ctx.storage.sql.exec("DELETE FROM approvals WHERE name = ?", name);
       this.ctx.storage.sql.exec("DELETE FROM skills WHERE name = ?", name);
       return true;
     });
@@ -80,11 +128,11 @@ export class Shelf extends DurableObject {
 
 /** The Durable Object's methods as its stub exposes them. */
 export type ShelfStub = {
-  [Method in "list" | "read" | "publish" | "unpublish"]: (...args: Parameters<Shelf[Method]>) => Promise<ReturnType<Shelf[Method]>>;
+  [Method in "list" | "read" | "submitted" | "decide" | "inspect" | "publish" | "unpublish"]: (...args: Parameters<Shelf[Method]>) => Promise<ReturnType<Shelf[Method]>>;
 };
 
-export async function shelfStore(shelf: ShelfStub): Promise<SkillStore> {
-  return new SnapshotStore(await shelf.list(), (name, path) => shelf.read(name, path));
+export async function shelfStore(shelf: ShelfStub, { sub }: Person): Promise<SkillStore> {
+  return new SnapshotStore(await shelf.list(sub), (name, path) => shelf.read(sub, name, path));
 }
 
 const REFUSALS: Record<Exclude<Outcome, "created" | "replaced">, (name: string) => string> = {

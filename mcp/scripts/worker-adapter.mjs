@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-export const adapterFiles = ['worker.ts', 'shelf.ts', 'signin.ts'];
+export const adapterFiles = ['worker.ts', 'shelf.ts', 'signin.ts', 'review.ts', 'page.ts'];
 export const adapterDependencies = ['@cloudflare/workers-oauth-provider', 'jose'].map(name => {
   const path = join(root, 'node_modules', name);
   const { version, dependencies = {} } = JSON.parse(readFileSync(join(path, 'package.json'), 'utf8'));
