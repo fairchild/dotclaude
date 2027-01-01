@@ -46,12 +46,11 @@ try {
   const record = existsSync(evidence) ? JSON.parse(readFileSync(evidence, 'utf8')) : {};
   const identity = record.digest === packageDigest ? record.identity : null;
   writeFileSync(join(scratch, 'dist/public/version.json'), JSON.stringify({ sourceSha: process.env.GITHUB_SHA ?? null, packageVersion: version, packageDigest, identity }));
-  execFileSync(join(root, 'node_modules/.bin/wrangler'), ['deploy', '--env', '', '--dry-run', '--outdir', 'bundle'], { cwd: scratch, stdio: 'inherit', env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
+  execFileSync(join(root, 'node_modules/.bin/wrangler'), ['deploy', '--dry-run', '--outdir', 'bundle'], { cwd: scratch, stdio: 'inherit', env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
   rmSync(output, { recursive: true, force: true });
   mkdirSync(output);
   cpSync(join(scratch, 'dist'), join(output, 'dist'), { recursive: true });
   cpSync(join(scratch, 'bundle'), join(output, 'bundle'), { recursive: true });
   writeFileSync(join(output, 'wrangler.toml'), config.replace('main = "worker.ts"', 'main = "bundle/worker.js"\nno_bundle = true'));
-  execFileSync(join(root, 'node_modules/.bin/wrangler'), ['deploy', '--env', 'preview', '--dry-run'], { cwd: output, stdio: 'inherit', env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
   console.log(`Prepared Worker from skill-server ${version}, sha256:${packageDigest}`);
 } finally { rmSync(scratch, { recursive: true, force: true }); }

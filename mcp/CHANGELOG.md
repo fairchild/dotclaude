@@ -12,17 +12,10 @@ tarball as the `skill-server-v<version>` GitHub release, so the newest
 
 ## [Unreleased]
 
-## [0.1.0-rc.11] - 2026-12-30
-
-### Added
-
-- `https://skills-preview.cloudcompute.com`, a second copy of the hosted service
-  with its own sign-in and published skills. Each release deploys and checks it
-  before production.
+## [0.1.0-rc.11] - 2027-01-01
 
 ### Changed
 
-- The sign-in and review pages name the site they are on.
 - The home page opens with a few skills for common jobs, before the whole list.
 - A skill marked `metadata.status: superseded` is no longer listed or
   recommended. Its page, files and `read_skill` answer stay.

@@ -155,27 +155,14 @@ nothing published is shared. To set it, open `/review` and sign in, copy the
 account ID it shows, and paste it when this asks:
 
 ```sh
-cd mcp && ./node_modules/.bin/wrangler secret put REVIEWER_SUB -c worker/wrangler.toml --env ''
+cd mcp && ./node_modules/.bin/wrangler secret put REVIEWER_SUB -c worker/wrangler.toml
 ```
-
-Preview has a reviewer of its own. Take the ID from
-`https://skills-preview.cloudcompute.com/review` and use `--env preview`; an account
-has a different ID there.
 
 A skill can have 100 files and 1 MiB in total, and a person 100 skills. Every
 signed-in listing carries each skill's frontmatter and file paths, so those have
 limits of their own, per skill, per person and overall. Hidden
 files, unsafe paths, machine-bound skills and names the reviewed library already
 uses are refused.
-
-### Preview
-
-`https://skills-preview.cloudcompute.com` is the same code and library with its own
-sign-in at auth-preview.cloudcompute.com, its own published skills and its own usage
-dataset, `skills_mcp_usage_preview`. CI deploys each release there first, and
-production waits until preview answers its checks. Its settings are under `[env.preview]` in `worker/wrangler.toml`.
-Its library pages still give the production address, since both serve the same build.
-To connect to it, use `https://skills-preview.cloudcompute.com/mcp`.
 
 ### Turning it on
 
@@ -554,7 +541,7 @@ raw IPs. `bun metrics.ts` renders a summary (needs
 `CLOUDFLARE_ACCOUNT_ID` and a `CLOUDFLARE_API_TOKEN` with Account
 Analytics read; the script header has details). Worker-level request and
 error metrics also appear in the Cloudflare dashboard under the
-`dotclaude-skills` worker, and `./node_modules/.bin/wrangler tail -c worker/wrangler.toml --env ''`
+`dotclaude-skills` worker, and `./node_modules/.bin/wrangler tail -c worker/wrangler.toml`
 streams live invocations.
 
 ## Verified materialization example

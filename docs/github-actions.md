@@ -22,7 +22,7 @@ remain separate because their triggers and credentials differ from deterministic
 | Output | Build and verification | Destination |
 | --- | --- | --- |
 | skill-server tarball | Node compilation; clean consumer installs, with Windows after merge and before release | Actions artifact, 14-day retention |
-| skills Worker | Install that tarball; build snapshot; bundle adapter; real Wrangler HTTP checks; Chromium run of the library's keyboard flow | skills-preview.cloudcompute.com, then skills-production, skills.cloudcompute.com |
+| skills Worker | Install that tarball; build snapshot; bundle adapter; real Wrangler HTTP checks; Chromium run of the library's keyboard flow | skills-production, skills.cloudcompute.com |
 | WebUI | Generate data; allowlist static files; browser-test packaged files | webui-production, claude.cloudcompute.com |
 | skill-server release | The deployed run's tarball, when its version is unreleased; attested after deploy | GitHub release, prerelease for `-rc.N` |
 
@@ -34,10 +34,6 @@ valid deployment. Only PR runs share a workflow concurrency group; main runs hav
 unique groups so a docs-only push cannot replace a pending deployment-producing
 run. Site locks still serialize deployments. A manual CI run on main rebuilds
 both sites for recovery.
-
-The skills job deploys the artifact to skills-preview.cloudcompute.com and checks it
-there before it touches production, so a build that fails its preview checks never
-reaches skills.cloudcompute.com.
 
 The final deployment step checks the public commit marker and application
 responses. The deploy job takes its credentials from the environment without

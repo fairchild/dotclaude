@@ -5,7 +5,7 @@
  * something can't also approve it. An approval names the version that was on
  * screen; a skill replaced since then has to be read again.
  */
-import { escape, pagesOf, redirect, type Page } from "./page.ts";
+import { escape, page, redirect } from "./page.ts";
 import type { Person, ShelfStub, Submitted } from "./shelf.ts";
 
 export const REVIEW = "/review";
@@ -25,14 +25,14 @@ const list = (skills: Submitted[], none: string) => skills.length
   ? `<ul>${skills.map((skill) => `<li>${link(skill)}<br><span class="meta">${visible(skill.publisher)} · ${escape(skill.updatedAt.slice(0, 10))}</span></li>`).join("")}</ul>`
   : `<p class="meta">${none}</p>`;
 
-function overview(page: Page, skills: Submitted[], headers: Headers): Response {
+function overview(skills: Submitted[], headers: Headers): Response {
   return page("Review published skills", `
 <p class="description">A skill stays with its publisher until you approve it. Then everyone signed in can use it.</p>
 <h2>Waiting for you</h2>${list(skills.filter((skill) => !skill.approved), "Nothing is waiting.")}
 <h2>Shared with everyone signed in</h2>${list(skills.filter((skill) => skill.approved), "Nothing is shared yet.")}`, 200, headers);
 }
 
-async function detail(page: Page, skill: Submitted, shelf: ShelfStub, headers: Headers): Promise<Response> {
+async function detail(skill: Submitted, shelf: ShelfStub, headers: Headers): Promise<Response> {
   const files = await Promise.all(skill.paths.map(async (path) => `<h2>${visible(path)}</h2>${shown(await shelf.inspect(skill.name, path))}`));
   const [decision, label] = skill.approved ? ["withdraw", "Stop sharing"] : ["approve", "Approve for everyone signed in"];
   return page(skill.name, `
@@ -48,7 +48,6 @@ async function detail(page: Page, skill: Submitted, shelf: ShelfStub, headers: H
 export async function review(request: Request, { person, reviewer, origin, shelf, form }: { person: Person; reviewer: string | undefined; origin: string; shelf: ShelfStub; form?: { get(field: string): unknown } }): Promise<Response> {
   // Browsers leave the origin out of a form post under no-referrer, and it is what proves the post came from this page.
   const headers = new Headers({ "Referrer-Policy": "same-origin" });
-  const page = pagesOf(origin);
   if (!reviewer || person.sub !== reviewer) {
     return page("You can't review here", `<p class="description">${reviewer ? "Another account reviews this library." : "This library has no reviewer yet, so published skills stay with their publishers."}</p>
 <p>You are signed in as ${visible(person.name)}. Your account ID is <code>${visible(person.sub)}</code>.</p>`, 403, headers);
@@ -56,9 +55,9 @@ export async function review(request: Request, { person, reviewer, origin, shelf
   if (!form) {
     const skills = await shelf.submitted();
     const name = new URL(request.url).searchParams.get("name");
-    if (name === null) return overview(page, skills, headers);
+    if (name === null) return overview(skills, headers);
     const skill = skills.find((candidate) => candidate.name === name);
-    return skill ? detail(page, skill, shelf, headers) : page("No such skill", `<p>It may have been removed. <a href="${REVIEW}">Back</a></p>`, 404, headers);
+    return skill ? detail(skill, shelf, headers) : page("No such skill", `<p>It may have been removed. <a href="${REVIEW}">Back</a></p>`, 404, headers);
   }
   if (request.headers.get("Origin") !== origin) return page("Try again", `<p>That didn't come from this page. <a href="${REVIEW}">Back</a></p>`, 403, headers);
   const [name, version, decision] = ["name", "version", "decision"].map((field) => String(form.get(field) ?? ""));
