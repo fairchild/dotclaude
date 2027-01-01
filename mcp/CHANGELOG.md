@@ -12,6 +12,17 @@ tarball as the `skill-server-v<version>` GitHub release, so the newest
 
 ## [Unreleased]
 
+## [0.1.0-rc.11] - 2027-01-01
+
+### Changed
+
+- The home page opens with a few skills for common jobs, before the whole list.
+- A skill marked `metadata.status: superseded` is no longer listed or
+  recommended. Its page, files and `read_skill` answer stay.
+- Recommendations give "app" little weight, so "fix a bug in my app" no longer
+  suggests a skill about GitHub Apps.
+- The home page no longer names the skills left out of the hosted library.
+
 ## [0.1.0-rc.10] - 2026-12-30
 
 ### Changed
@@ -232,7 +243,8 @@ first release candidate. It served MCP protocol revisions up to 2025-11-25.
 - A Node CLI and importable modules, built and released through GitHub with
   attested artifacts.
 
-[Unreleased]: https://github.com/fairchild/dotclaude/compare/skill-server-v0.1.0-rc.10...HEAD
+[Unreleased]: https://github.com/fairchild/dotclaude/compare/skill-server-v0.1.0-rc.11...HEAD
+[0.1.0-rc.11]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.11
 [0.1.0-rc.10]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.10
 [0.1.0-rc.9]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.9
 [0.1.0-rc.8]: https://github.com/fairchild/dotclaude/releases/tag/skill-server-v0.1.0-rc.8

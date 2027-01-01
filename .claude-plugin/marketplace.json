@@ -93,35 +93,19 @@
     },
     {
       "name": "cloudcompute",
-      "displayName": "cloudcompute.com skills",
+      "displayName": "cloudcompute.com",
       "source": "./.claude-plugin/plugins/cloudcompute",
-      "description": "A public library of skills: how-tos that Claude follows for one kind of work, like reviewing a pull request or tightening a README. No account needed. To try it, type /cloudcompute:start and a job, like \"improve my README\". Claude looks for a skill that fits, says what it would do, and asks before using it.",
+      "description": "Gives Claude a public library of how-tos for jobs like reviewing a pull request or tightening a README. Ask \"Is there a skill for this?\", or type /cloudcompute:start for a short tour. No account needed.",
       "license": "Apache-2.0",
       "category": "services",
       "skills": ["./skills/start", "./skills/share"],
       "mcpServers": {
         "skills": { "type": "http", "url": "https://skills.cloudcompute.com/mcp" }
       }
-    },
-    {
-      "name": "cloudcompute-irc",
-      "displayName": "cloudcompute.com IRC",
-      "source": "./.claude-plugin/plugins/cloudcompute-irc",
-      "description": "Lets Claude join the cloudcompute.com IRC, an invite-only chat for people and their agents, under a name of its own. Only useful if you were invited or run it.",
-      "license": "Apache-2.0",
-      "category": "services",
-      "skills": ["./skills/start"],
-      "mcpServers": {
-        "irc": { "type": "http", "url": "https://irc.cloudcompute.com/mcp" }
-      }
-    },
-    {
-      "name": "cloudcompute-inbox",
-      "displayName": "cloudcompute.com inbox",
-      "source": "./.claude-plugin/plugins/cloudcompute-inbox",
-      "description": "Lets Claude read your own inbox of GitHub events and email. For people who already run one: it asks for the inbox's address and token.",
-      "license": "Apache-2.0",
-      "category": "services"
     }
-  ]
+  ],
+  "renames": {
+    "cloudcompute-irc": null,
+    "cloudcompute-inbox": null
+  }
 }

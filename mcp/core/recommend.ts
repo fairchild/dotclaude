@@ -7,6 +7,7 @@
  * them. An embedding or a language model joins as another Ranker, through
  * `createSkillsServer`'s `rankers`.
  */
+import { isSuperseded } from "./entry.ts";
 import type { StoredSkill } from "./store.ts";
 import { withTimeout } from "./timeout.ts";
 import type { SkillEntry } from "./types.ts";
@@ -71,8 +72,8 @@ function wordsOf(entry: SkillEntry): EntryWords {
   return tokens;
 }
 
-/** Verbs that fit any task. "Fix" alone doesn't make a bike repair a job for a skill that fixes builds. */
-const GENERIC = new Set("add build change check clean create draw find fix generate look make move plan run set start test work write".split(" ").map(stem));
+/** Words that fit any task. "Fix" alone doesn't make a bike repair a job for a skill that fixes builds, nor "app" a job for one about GitHub Apps. */
+const GENERIC = new Set("add application build change check clean create draw find fix generate look make move plan run set start test work write".split(" ").map(stem));
 
 /** How telling a word is: high when few skills hold it, highest when none does, and halved for a generic verb. */
 const telling = (word: string, holding: number, skills: number) =>
@@ -180,7 +181,7 @@ export async function recommend(task: string, skills: readonly StoredSkill[], li
   const judged = (await Promise.allSettled(rankers.map((ranker) => judge(ranker, task, skills))))
     .flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
   // From the catalog, not the rankers: a model can name a skill that isn't here.
-  return skills.map(({ entry: { frontmatter: { name } } }) => {
+  return skills.filter(({ entry }) => !isSuperseded(entry)).map(({ entry: { frontmatter: { name } } }) => {
     const matches = judged.flatMap((best) => best.get(name) ?? []);
     const score = 1 - matches.reduce((missed, match) => missed * (1 - match.score), 1);
     const reason = matches.filter((match) => match.reason).sort((a, b) => b.score - a.score)[0]?.reason;

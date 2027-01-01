@@ -59,6 +59,15 @@ describe("ranking", () => {
   });
 });
 
+test("a superseded skill isn't suggested, but can still be read", async () => {
+  const old = skills.filter(({ entry }) => (entry.frontmatter.metadata as any)?.status === "superseded").map(({ entry }) => entry.frontmatter.name);
+  expect(old.length).toBeGreaterThan(0);
+  for (const name of old) {
+    expect(await names(name, 10)).not.toContain(name);
+    expect((await call("read_skill", { name })).refused).toBe(false);
+  }
+});
+
 test("accents don't change what a task matches", async () => {
   const polish = { tier: "portable" as const, entry: { uri: "skill://polish/SKILL.md", frontmatter: { name: "polish", description: "Improves a resume before applying." }, resources: [] } };
   expect(await recommend("improve my résumé", [polish], 5)).toEqual(await recommend("improve my resume", [polish], 5));

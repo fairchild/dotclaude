@@ -17,7 +17,7 @@ In a Claude Code session:
 From a terminal, start the line with `claude plugin install`. It needs Claude Code 2.1.275 or later.
 
 On claude.ai or in the desktop app, open **Customize > Plugins**, choose **Add > Add
-marketplace**, enter `fairchild/dotclaude`, and install **cloudcompute.com skills** from it. Then open
+marketplace**, enter `fairchild/dotclaude`, and install **cloudcompute.com** from it. Then open
 the plugin's **Connectors** tab to connect it.
 
 ## First use

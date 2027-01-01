@@ -13,9 +13,6 @@ recognizes for a plugin hosted in the repository that serves it.
   implementers between them, and a setup seat that fits the three to one repository.
 - **[`cloudcompute`](cloudcompute/)**: the public skill library of cloudcompute.com as an MCP server,
   and a short tour of it. It works for anyone, without an account.
-- **[`cloudcompute-irc`](cloudcompute-irc/)** and **[`cloudcompute-inbox`](cloudcompute-inbox/)**: the
-  services that only work for someone with access. They are plugins of their own so that nobody else
-  is asked to sign in, or for an address and a token.
 
 Which of the three homes a plugin takes follows from its shape:
 
