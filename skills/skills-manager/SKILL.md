@@ -18,12 +18,12 @@ Unified skill lifecycle management across agents. Commands below run
 /skills-manager                    # Quick status overview
 /skills-manager list               # All skills with origin, description, agent
 /skills-manager search <query>     # Search skills.sh ecosystem
-/skills-manager install <source>   # Install from ecosystem or GitHub
+/skills-manager install <source>   # Pin an external skill in the dotfiles lock
 /skills-manager remove <name>      # Remove a skill
 /skills-manager inspect <name>     # Deep-read: frontmatter, scripts, structure
 /skills-manager validate [path]    # Validate structure and frontmatter
 /skills-manager audit              # System-wide health check
-/skills-manager update             # Check and apply ecosystem updates
+/skills-manager update             # Move pins to newer upstream commits
 /skills-manager create             # Guided creation (delegates to skill-creator)
 ```
 
@@ -71,33 +71,62 @@ Present results with name, source, and install command. If no results, suggest `
 
 ## Install (/skills-manager install <source>)
 
-Install a skill from the ecosystem or GitHub.
+External skills are pinned, not installed ad hoc. When `~/.config/dotfiles`
+exists, its `agents/shared/third-party-skills.lock.json` is the inventory: each
+entry names an upstream repo, a commit and the skill directory's Git tree, and
+`scripts/restore-shared-skills.sh` materializes exactly that into
+`~/.agents/skills/`. A skill added any other way has no recorded commit and is
+replaced or backed up on the next restore.
 
-```bash
-npx skills add <source> -g -y
-```
+1. Find the upstream repo, the skill's path in it, and the commit to pin:
+   ```bash
+   git clone --filter=blob:none <repo-url> "$TMPDIR/src"
+   git -C "$TMPDIR/src" log -1 --format=%H -- <skill-dir>
+   git -C "$TMPDIR/src" rev-parse <commit>:<skill-dir>   # gitTree
+   ```
+2. In a worktree of fairchild/dotfiles, add an entry to the lock, keyed by the
+   name the skill should install as (`installName` when it differs from the key):
+   ```json
+   "<name>": {
+     "gitTree": "<tree>",
+     "ref": "<commit>",
+     "skillPath": "<skill-dir>/SKILL.md",
+     "source": "<owner>/<repo>",
+     "sourceUrl": "https://github.com/<owner>/<repo>.git"
+   }
+   ```
+   A local change to the upstream text goes in `third-party-patches/<name>.patch`
+   and the entry's `patch` field.
+3. Restore from the worktree and check:
+   ```bash
+   DOTFILES_DIR=<worktree> bash <worktree>/scripts/restore-shared-skills.sh
+   DOTFILES_DIR=<worktree> bash <worktree>/scripts/restore-shared-skills.sh --check
+   ```
+4. For Claude Code, add `<name> = true` under `[link-to-claude]` in dotclaude's
+   `dotagents.toml`, then `uv run --script scripts/sync-dotagents.py sync`, which
+   links the skill into Claude Code's skills directory and regenerates the `.gitignore` block.
+5. Validate, then open one PR in each repo:
+   ```bash
+   bun scripts/manage.ts validate ~/.agents/skills/<name>
+   ```
 
-Source formats:
-- `owner/repo@skill-name` — from skills.sh registry
-- `https://github.com/owner/repo` — from GitHub directly
-- Local path — for development
-
-The `-g` flag installs globally (user-level), `-y` skips confirmation.
-
-After install, run validate to confirm the skill is well-formed:
-```bash
-bun scripts/manage.ts validate ~/.agents/skills/<name>
-```
+Without dotfiles, `npx skills add <source> -g -y` installs into
+`~/.agents/skills/` unpinned; link it for Claude with step 4.
 
 ---
 
 ## Remove (/skills-manager remove <name>)
 
-Remove an installed skill.
+For a pinned skill, delete its lock entry (and patch) in dotfiles and its
+`dotagents.toml` line in dotclaude, rerun `sync-dotagents.py gitignore`, then
+remove the skill's link from Claude Code's skills directory and move `~/.agents/skills/<name>` to
+`~/.local/share/dotfiles/migration-backups/skills/`. The restore script never
+deletes third-party directories on its own.
 
-```bash
-npx skills remove <name> -g -y
-```
+A dotclaude-authored skill is removed from the dotclaude repo; the next
+restore prunes its stale link in `~/.agents/skills/`.
+
+Without dotfiles: `npx skills remove <name> -g -y`.
 
 ---
 
@@ -163,17 +192,19 @@ Returns exit code 1 if any errors found.
 
 ## Update (/skills-manager update)
 
-Check for and apply ecosystem skill updates.
+A pinned skill updates by moving its pin. For each lock entry, compare `ref`
+with the newest upstream commit touching its `skillPath` directory:
 
-**Check for updates:**
 ```bash
-npx skills check
+git -C "$TMPDIR/src" log --oneline <ref>..origin/HEAD -- <skill-dir>
 ```
 
-**Apply updates:**
-```bash
-npx skills update
-```
+Read the upstream diff, then change `ref` and `gitTree` in the lock (regenerate
+the entry's patch if it no longer applies), restore with `--check` as in
+Install, and open a dotfiles PR. Update one source repo per PR so a bad
+upstream change is easy to back out.
+
+Without dotfiles: `npx skills check`, then `npx skills update`.
 
 ---
 
@@ -192,13 +223,14 @@ When user runs `/skills-manager create`:
 
 ## Cross-Agent Reference
 
-| Agent | Skills Dir | Lock File |
+| Agent | Skills Dir | Source of truth |
 |-------|-----------|-----------|
-| Claude Code | `~/.claude/skills/` <!-- portability: allow --> | `~/.agents/.skill-lock.json` |
-| Codex | `~/.codex/skills/` | `~/.agents/.skill-lock.json` |
-| Agents CLI | `~/.agents/skills/` | `~/.agents/.skill-lock.json` |
+| Claude Code | `~/.claude/skills/` <!-- portability: allow --> | dotclaude, plus links selected in `dotagents.toml` |
+| Codex, Pi, Agents CLI | `~/.agents/skills/` | dotfiles lock, plus links to every dotclaude skill |
 
-All agents share the same lock file. The `npx skills` CLI auto-detects which agents are installed and manages skills for all of them.
+`~/.agents/skills/` is generated: third-party copies from the dotfiles lock,
+each with a `.dotfiles-managed.json` marker, and links to dotclaude skills.
+`~/.agents/.skill-lock.json` exists only where `npx skills` was used.
 
 ## Skill Conventions
 
