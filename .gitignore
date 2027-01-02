@@ -171,6 +171,7 @@ backlog/doing
 skills/board
 skills/cloudflare
 skills/diagnose
+skills/domain-modeling
 skills/durable-objects
 skills/find-skills
 skills/firecrawl
@@ -180,6 +181,7 @@ skills/improve-codebase-architecture
 skills/prototype
 skills/tdd
 skills/unslop
+skills/wizard
 skills/workers-best-practices
 skills/workers-development
 skills/wrangler

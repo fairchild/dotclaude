@@ -8,6 +8,7 @@
 board = true
 cloudflare = true
 diagnose = true
+domain-modeling = true
 durable-objects = true
 find-skills = true
 firecrawl = true
@@ -17,6 +18,7 @@ improve-codebase-architecture = true
 prototype = true
 tdd = true
 unslop = true
+wizard = true
 workers-best-practices = true
 workers-development = true
 wrangler = true
