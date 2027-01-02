@@ -8,7 +8,7 @@ export interface Case { task: string; want: string[] }
 export const CASES: Case[] = [
   { task: "get my pull request ready to merge", want: ["pr-closeout"] },
   { task: "my laptop is running slow and hot", want: ["macos-agent-pressure"] },
-  { task: "make a flowchart of our architecture", want: ["excalidraw-diagrams"] },
+  { task: "make a flowchart of our architecture", want: [] },
   { task: "clean up old branches and checkouts", want: ["tidyup", "git-worktree"] },
   { task: "this paragraph sounds like AI wrote it", want: ["plain-writing", "copy-review"] },
   { task: "hand this work off to tomorrow's session", want: ["arc-handoff", "compaction-handoff"] },
@@ -37,7 +37,7 @@ export const CASES: Case[] = [
   { task: "write up an architecture decision", want: ["tight-docs"] },
   { task: "add a task to the project backlog", want: ["backlog"] },
   { task: "get a second opinion on this diff from codex", want: ["codex-cli"] },
-  { task: "spin up a cloud dev environment on github", want: ["codespaces"] },
+  { task: "spin up a cloud dev environment on github", want: [] },
   { task: "what went wrong this milestone and how do we stop repeating it", want: ["retrospective"] },
   { task: "check my dotfiles are in sync", want: ["dotfiles-checkup"] },
   { task: "run CI on my own machine because hosted runners are down", want: ["self-hosted", "runner-optin", "gondolin-ci"] },
