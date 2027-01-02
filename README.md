@@ -99,15 +99,11 @@ Claude loads these when the task matches the description.
 |---|---|
 | `/brainstorm-to-brief` | Wide→Narrow design workflow taking UI/UX concepts from exploration to polished design brief. |
 | `/canon-printer` | Check status, ink levels, job queue, cancel stuck jobs, print files and rendered documents, track loaded paper, and… |
-| `/codespaces` | Manage GitHub Codespaces lifecycle via gh CLI. |
-| `/excalidraw-diagrams` | Create diagrams and visual artifacts using Excalidraw with real-time canvas preview. |
-| `/fork` | Fork the current session with context carried over. |
 | `/macos-agent-pressure` | Diagnose live macOS memory, swap, load, and concurrent AI-agent process pressure. |
 | `/release` | Create semantic versioned releases with AI-generated changelogs, for repos that do not already have a release pipeline… |
 | `/skill-building` | Guide for creating, editing, and evaluating skills. |
 | `/team-memory` | Persistent AI teammate memory framework. |
 | `/tidyup` | Proof-based sweep of accumulated worktrees, stale local branches, in-flight PRs, and Cursor sessions — reduces open… |
-| `/web-artifacts-builder` | Suite of tools for creating elaborate, multi-component claude.ai HTML artifacts using modern frontend web technologies… |
 | `/youtube-content` | Extract and analyze YouTube video content (transcripts + metadata). |
 
 ### Skills — experimental

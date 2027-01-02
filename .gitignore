@@ -151,7 +151,6 @@ skills/code-council
 skills/personal-writing-style
 skills/orca-cli
 skills/orchestration
-skills/computer-use
 # Ecosystem skills are managed in the sync-dotagents block at the bottom of this file.
 
 # Local-only skills (kept off the public repo by choice)
@@ -169,8 +168,6 @@ backlog/doing
 /deploy.log.1
 
 # BEGIN sync-dotagents (generated from dotagents.toml — do not edit)
-skills/apple-hig-designer
-skills/apple-ui-designer
 skills/board
 skills/cloudflare
 skills/diagnose
@@ -180,17 +177,12 @@ skills/firecrawl
 skills/grill-me
 skills/grill-with-docs
 skills/improve-codebase-architecture
-skills/macos-development
 skills/prototype
-skills/setup-matt-pocock-skills
 skills/tdd
-skills/to-issues
-skills/to-prd
-skills/triage
+skills/unslop
 skills/workers-best-practices
 skills/workers-development
 skills/wrangler
-skills/zoom-out
 # END sync-dotagents
 
 # Runtime state that must never reach this public repo
