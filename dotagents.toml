@@ -5,8 +5,6 @@
 # scripts/sync-dotagents.py generates the matching block of .gitignore.
 
 [link-to-claude]
-apple-hig-designer = true
-apple-ui-designer = true
 board = true
 cloudflare = true
 diagnose = true
@@ -16,17 +14,12 @@ firecrawl = true
 grill-me = true
 grill-with-docs = true
 improve-codebase-architecture = true
-macos-development = true
 prototype = true
-setup-matt-pocock-skills = true
 tdd = true
-to-issues = true
-to-prd = true
-triage = true
+unslop = true
 workers-best-practices = true
 workers-development = true
 wrangler = true
-zoom-out = true
 
 # Reverse sharing is the exception. dotclaude authors first-party skills and
 # fairchild/dotfiles links every real skill dir in ~/.claude/skills/ into
