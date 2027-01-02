@@ -21,7 +21,7 @@ function extractJson(text: string): Record<string, unknown> {
 const enabled = process.env.AI_MEMORY_TEST_LIVE === "1";
 const provider = process.env.AI_MEMORY_TEST_PROVIDER || "anthropic";
 const apiKey = process.env.ANTHROPIC_API_KEY || "";
-const model = process.env.AI_MEMORY_TEST_MODEL || "claude-3-5-haiku-latest";
+const model = process.env.AI_MEMORY_TEST_MODEL || "claude-haiku-5-5";
 const shouldRun = enabled && provider === "anthropic" && apiKey.length > 0;
 
 describe("live anthropic consolidate smoke", () => {

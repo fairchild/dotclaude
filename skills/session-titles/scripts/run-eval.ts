@@ -154,7 +154,7 @@ Output ONLY valid JSON: {"score": N, "reasoning": "brief explanation"}`;
 
 async function main() {
   const args = process.argv.slice(2);
-  let judgeModel = "claude-haiku-4-5-20251001";
+  let judgeModel = "claude-haiku-5-5";
 
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--judge-model" && args[i + 1]) {
