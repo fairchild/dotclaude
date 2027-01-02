@@ -104,7 +104,7 @@ replaced or backed up on the next restore.
    ```
 4. For Claude Code, add `<name> = true` under `[link-to-claude]` in dotclaude's
    `dotagents.toml`, then `uv run --script scripts/sync-dotagents.py sync`, which
-   links `~/.claude/skills/<name>` and regenerates the `.gitignore` block.
+   links the skill into Claude Code's skills directory and regenerates the `.gitignore` block.
 5. Validate, then open one PR in each repo:
    ```bash
    bun scripts/manage.ts validate ~/.agents/skills/<name>
@@ -119,7 +119,7 @@ Without dotfiles, `npx skills add <source> -g -y` installs into
 
 For a pinned skill, delete its lock entry (and patch) in dotfiles and its
 `dotagents.toml` line in dotclaude, rerun `sync-dotagents.py gitignore`, then
-remove `~/.claude/skills/<name>` (a link) and move `~/.agents/skills/<name>` to
+remove the skill's link from Claude Code's skills directory and move `~/.agents/skills/<name>` to
 `~/.local/share/dotfiles/migration-backups/skills/`. The restore script never
 deletes third-party directories on its own.
 
