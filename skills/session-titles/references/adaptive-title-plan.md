@@ -572,7 +572,7 @@ interface TitleFeedback {
 
   // Metadata for analysis
   promptVersion: string;         // Track which prompt produced this
-  modelUsed: string;             // "haiku-3.5" etc.
+  modelUsed: string;             // "claude-haiku-5-5" etc.
 }
 ```
 

@@ -141,7 +141,7 @@ async function callHaikuForResolution(prompt: string): Promise<boolean | null> {
   try {
     const client = new Anthropic({ apiKey });
     const res = await client.messages.create({
-      model: "claude-3-5-haiku-20241022",
+      model: "claude-haiku-5-5",
       max_tokens: 10,
       messages: [{ role: "user", content: prompt }],
     });

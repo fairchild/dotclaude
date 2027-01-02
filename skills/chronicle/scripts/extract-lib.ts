@@ -276,7 +276,7 @@ export interface ExtractionResult {
 /**
  * Call Haiku to analyze the session.
  */
-const DEFAULT_HAIKU_MODEL = "claude-haiku-4-5-20251001";
+const DEFAULT_HAIKU_MODEL = "claude-haiku-5-5";
 
 async function callHaiku(prompt: string): Promise<ExtractionResult | null> {
   const apiKey = process.env.ANTHROPIC_API_KEY;

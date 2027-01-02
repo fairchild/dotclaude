@@ -177,7 +177,7 @@ async function generateTitle(
 ): Promise<string> {
   try {
     const res = await client.messages.create({
-      model: "claude-haiku-4-5-20251001",
+      model: "claude-haiku-5-5",
       max_tokens: 60,
       system: candidate.systemPrompt,
       messages: [{ role: "user", content: buildUserPrompt(ctx, candidate.instructions) }],

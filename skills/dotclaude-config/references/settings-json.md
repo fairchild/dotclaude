@@ -276,10 +276,10 @@ Set the default model:
 ```
 
 Options:
-- `"opus"` - Claude Opus 5 (most capable)
-- `"sonnet"` - Claude Sonnet 4.5 (balanced)
-- `"haiku"` - Claude Haiku 4.5 (fast, lightweight)
-- Full model ID (e.g., `"claude-opus-4-6"`, `"claude-sonnet-4-5-20250929"`)
+- `"opus"` - Claude Opus 5.6 (most capable)
+- `"sonnet"` - Claude Sonnet 5.6 (balanced)
+- `"haiku"` - Claude Haiku 5.5 (fast, lightweight)
+- Full model ID (e.g., `"claude-opus-5-6"`, `"claude-haiku-5-5"`)
 
 ## Rules Files
 

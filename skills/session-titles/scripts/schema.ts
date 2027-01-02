@@ -10,7 +10,7 @@
 import type { SessionContext } from "./generate-core.ts";
 
 export const PROMPT_VERSION = "v3.0";
-export const MODEL_USED = "claude-haiku-4-5-20251001";
+export const MODEL_USED = "claude-haiku-5-5";
 export const JUDGE_PROMPT_VERSION = "v1.0";
 
 /**
@@ -68,7 +68,7 @@ export interface TitleFeedback {
 
   // Metadata for analysis
   promptVersion: string; // Title generation prompt version
-  modelUsed: string; // "haiku-3.5" etc.
+  modelUsed: string; // "claude-haiku-5-5" etc.
 }
 
 /**
